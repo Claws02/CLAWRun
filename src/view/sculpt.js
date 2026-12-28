@@ -62,11 +62,11 @@ export function sculpt(body, { cells = 60 } = {}) {
         F.push({ b: at[name], ax: ax * s, ay, az, ar, dx, dy, dz, l2: Math.max(1e-9, dx * dx + dy * dy + dz * dz), dr: br - ar, c: col(c), belly: c === 'coat', k,
             cx: ax * s + dx / 2, cy: ay + dy / 2, cz: az + dz / 2, R: Math.hypot(dx, dy, dz) / 2 + Math.max(ar, br) });
     }
-    const one = (f, x, y, z) => { const px = x - f.ax, py = y - f.ay, pz = z - f.az, h = Math.min(1, Math.max(0, (px * f.dx + py * f.dy + pz * f.dz) / f.l2)); return Math.hypot(px - f.dx * h, py - f.dy * h, pz - f.dz * h) - f.ar - f.dr * h; };
+    const one = (f, x, y, z) => { const px = x - f.ax, py = y - f.ay, pz = z - f.az, h = Math.min(1, Math.max(0, (px * f.dx + py * f.dy + pz * f.dz) / f.l2)); const ex = px - f.dx * h, ey = py - f.dy * h, ez = pz - f.dz * h; return Math.sqrt(ex * ex + ey * ey + ez * ez) - f.ar - f.dr * h; };      // (Math.hypot is many times slower)
     const field = (x, y, z) => {
         let d = 1e3;
-        for (const f of F) {
-            if (Math.hypot(x - f.cx, y - f.cy, z - f.cz) - f.R > d + f.k) continue;
+        for (let i = 0; i < F.length; i++) {
+            const f = F[i], ux = x - f.cx, uy = y - f.cy, uz = z - f.cz, far = d + f.k + f.R; if (far < 0 || ux * ux + uy * uy + uz * uz > far * far) continue;
             const e = one(f, x, y, z), h = Math.max(f.k - Math.abs(d - e), 0) / f.k;
             d = Math.min(d, e) - h * h * f.k * 0.25;
         }
@@ -88,6 +88,7 @@ export function sculpt(body, { cells = 60 } = {}) {
     // ---- surface nets: one corner in each cell the skin passes through -----------------------------------
     const cell = new Int32Array(G.length).fill(-1), P = [], idx = [];
     for (let k = 0; k < n[2] - 1; k++) for (let j = 0; j < n[1] - 1; j++) for (let i = 0; i < n[0] - 1; i++) {
+        { const o = I(i, j, k), a = G[o] < 0, r = n[0], q = r * n[1]; if (a === G[o + 1] < 0 && a === G[o + r] < 0 && a === G[o + r + 1] < 0 && a === G[o + q] < 0 && a === G[o + q + 1] < 0 && a === G[o + q + r] < 0 && a === G[o + q + r + 1] < 0) continue; }
         let x = 0, y = 0, z = 0, m = 0;
         const g = (a, b, c) => G[I(i + a, j + b, k + c)];
         for (const [a, b, c, d, e, f] of EDGES) { const p = g(a, b, c), q = g(d, e, f); if ((p < 0) !== (q < 0)) { const t = p / (p - q); x += a + (d - a) * t; y += b + (e - b) * t; z += c + (f - c) * t; m++; } }

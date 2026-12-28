@@ -66,6 +66,7 @@ export class Hud {
         case 'cryready': if (!S.friend2) { S.friend2 = 1; this.tell('The pack is ready', this.touch ? 'Press the call.' : 'Press Q.', 'cry'); } break;
         case 'trialend': this.tell(e.won ? `${b.kind.name} is with you` : TEMPERS[b.kind.temper].lost, e.won ? (e.room ? TEMPERS[b.kind.temper].done : 'It will wait at your den. Two can run with you at a time.') : e.why === 'left' ? '' : e.why === TEMPERS[b.kind.temper].early ? e.why : 'It went home. You can always try again.', e.won ? 'heart' : 'way', 5); if (!e.won) { this.note.querySelector('b').textContent = e.why === 'left' ? 'You let it go' : e.why; } this.afterFriend = e.won; break;
         case 'wakes': this.tell('Old Snarl wakes', 'Watch the roots.', 'earth', 4); break; case 'rages': this.tell('It pulls the ground up', 'Lead it into the standing stones.', 'earth', 4); break;
+        case 'season': this.hintNow = null; this.note.hidden = true; break;
         case 'frienddown': this.tell(`${b.kind.name} is winded`, 'It will get up in a moment.', 'heart', 3); break; case 'home': this.tell('You wake in the den', 'Nothing is lost.', 'heart', 4); break;
         }
     }
@@ -85,7 +86,7 @@ export class Hud {
         this.hurt = Math.max(0, this.hurt - dt * 1.6); const low = h < 0.28 && Y.up ? 0.3 + (settings.calm ? 0 : 0.12 * Math.sin(W.t * 4)) : 0; set(this.edge, 'opacity', Math.max(this.hurt, low).toFixed(2));
         // Won over, or could be.
         const N = T ? null : W.near; const showWin = !!N || (T && T.how === 'proud'); set(this.win, 'hide', !showWin); if (showWin) { const o = N || T.of, K = TEMPERS[o.kind.temper], key = this.touch ? '' : 'E'; set(this.winB, 'html', T ? (T.pose === 'bow' ? 'Let go!' : `Hold${key ? ' ' + key : ''}`) : `Win over ${o.kind.name}${key ? ` (${key})` : ''}<small>${K.name}: ${K.how.toLowerCase()}</small>`); }
-        set(this.note, 'display', T ? 'none' : ''); this.trialBox(T); set(this.trial, 'hide', !T);
+        set(this.note, 'display', T ? 'none' : ''); this.trialBox(T); set(this.trial, 'hide', !T); set(this.trial, '.brief', !!T && T.t > 5); set(this.root, '.boss', !!W.foesNow?.some(b => b.kind.guardian) && !T);
         // Old Snarl's way, once you are up to it.
         const G = W.guardian; let way = false; if (G && G.asleep && Y.level >= G.level - 2 && !W.fighting && !T) { const d = Math.hypot(G.x - Y.x, G.z - Y.z), p = stage.screen({ x: G.x, y: 3, z: G.z }), cx = innerWidth / 2, cy = innerHeight / 2; if (d > 22) { way = true; const yaw = stage.cam.yaw, a = Math.atan2(G.x - Y.x, G.z - Y.z), rel = Math.atan2(Math.sin(yaw - a), Math.cos(yaw - a)); const X = cx + Math.sin(rel) * cx * 0.62, y = cy - Math.cos(rel) * cy * 0.52; void p; this.way.style.transform = `translate(${X.toFixed(0)}px,${y.toFixed(0)}px) rotate(${rel.toFixed(2)}rad)`; } } set(this.way, 'hide', !way);
         this.placeT -= dt; set(this.place, '.on', this.placeT > 0 && !T && !this.hintNow); if (this.hintNow && (this.hintT -= dt) < 0) { this.hintNow = null; this.note.hidden = true; }

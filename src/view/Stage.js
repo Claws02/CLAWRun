@@ -64,11 +64,11 @@ export class Stage {
     pace(dt) { if (this.stop > 0) { this.stop -= dt; return 0.04; } if (this.slowT > 0) { this.slowT -= dt; return 0.3; } return 1; }
 
     draw(dt, real, { foe = null, scene = null } = {}) {
-        const W = this.world, Y = W.you, T = W.trial; this.camera.getWorldPosition(_eye);
+        const W = this.world, Y = W.you, T = W.trial; this.camera.getWorldPosition(_eye); _f.setFromProjectionMatrix(_m.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
         for (const b of W.bodies) this.of(b);      // whoever has come since: friends called back, creatures come home
         for (const [b, c] of this.critters) {
             { const n = b.you || scene ? 1 : Math.min(1, Math.max(0, (Math.hypot(c.root.position.x - _eye.x, c.root.position.y + 0.4 * b.size - _eye.y, c.root.position.z - _eye.z) - 1.3 * b.size - b.r) / 1.1)); c.u.uFade.value = n; }
-            const d = Math.hypot(b.x - _eye.x, b.z - _eye.z), show = d < R.viewFar() + 3; c.root.visible = show; if (!show) continue; c.skip = (c.skip || 0) + 1; const far = d > 34, every = d > 55 ? 3 : far ? 2 : 1; c.owed = (c.owed || 0) + dt; if (c.skip % every && c.placed) continue; const q = c.owed; c.owed = 0;
+            const d = Math.hypot(b.x - _eye.x, b.z - _eye.z), near = Math.hypot(b.x - Y.x, b.z - Y.z) < 25, show = d < R.viewFar() + 3 && (near || this.inView(b)); c.mesh.castShadow = near; c.root.visible = show; if (!show) continue; c.skip = (c.skip || 0) + 1; const far = d > 34, every = d > 55 ? 3 : far ? 2 : 1; c.owed = (c.owed || 0) + dt; if (c.skip % every && c.placed) continue; const q = c.owed; c.owed = 0;
             const g = height(b.x, b.z), wet = water(b.x, b.z), sink = b.kind.flies ? 0 : b.kind.swims ? Math.min(0.42 * b.size, wet * 0.75) - Math.max(0, wet - 0.55 * b.size) : Math.min(0.1, wet * 0.2); c.scale += (b.size - c.scale) * Math.min(1, q * 4); c.root.position.set(b.x, g - sink + (wet > 1 && !b.kind.swims && !b.kind.flies ? wet - 1 : 0), b.z); c.root.rotation.y = b.face; c.root.scale.setScalar(c.scale); c.placed = true;
             // Lean with the land.
             if (!b.kind.flies) { const s = Math.sin(b.face), k = Math.cos(b.face), l = b.r * 0.9, pit = Math.atan2(height(b.x - s * l, b.z - k * l) - height(b.x + s * l, b.z + k * l), 2 * l); c.pit = (c.pit || 0) + (Math.max(-0.5, Math.min(0.5, pit)) - (c.pit || 0)) * Math.min(1, q * 8); c.root.rotation.set(0, b.face, 0); c.root.rotateX(c.pit); }
@@ -81,10 +81,11 @@ export class Stage {
         Lights.hold('den', this.wood.den.at, 0xff9a4a, 14, 9); for (const s of STONES) if (Math.hypot(s.x - Y.x, s.z - Y.z) < 26 && W.guardian && !W.guardian.asleep) { Lights.hold(s, { x: s.x, y: height(s.x, s.z) + 2, z: s.z }, 0xffb45a, 8, 7); }
         this.grass.update(p); this.wood.update(real, this.camera, R.viewFar()); Lights.update(real, p); R.updateMood(real); R.followSun(p); R.render(settledDt(real));
     }
+    inView(b) { _s.center.set(b.x, height(b.x, b.z) + b.size, b.z); _s.radius = 3 * b.size; return _f.intersectsSphere(_s); }
     /** Where a point in the world is on the screen, or null behind you. */
     screen(p) { _v.set(p.x, p.y, p.z).project(this.camera); return _v.z > 1 ? null : { x: (_v.x * 0.5 + 0.5) * innerWidth, y: (0.5 - _v.y * 0.5) * innerHeight }; }
 }
-const STONES = props.filter(p => p.t === 'stone'), _eye = new THREE.Vector3(), _v = new THREE.Vector3(), settledDt = dt => Math.min(0.05, dt);
+const STONES = props.filter(p => p.t === 'stone'), _eye = new THREE.Vector3(), _f = new THREE.Frustum(), _m = new THREE.Matrix4(), _s = new THREE.Sphere(), _v = new THREE.Vector3(), settledDt = dt => Math.min(0.05, dt);
 void STATUS; void ripples; void VALLEY;
 
 /** A round picture of each creature's face, drawn from the creature itself: kind → data address. */
