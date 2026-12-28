@@ -72,7 +72,7 @@ export class Stage {
             if (!b.kind.flies) { const s = Math.sin(b.face), k = Math.cos(b.face), l = b.r * 0.9, pit = Math.atan2(height(b.x - s * l, b.z - k * l) - height(b.x + s * l, b.z + k * l), 2 * l); c.pit = (c.pit || 0) + (Math.max(-0.5, Math.min(0.5, pit)) - (c.pit || 0)) * Math.min(1, q * 8); c.root.rotation.set(0, b.face, 0); c.root.rotateX(c.pit); }
             const st = b.status, on = st.rooted > 0 ? 'rooted' : st.burning > 0 ? 'burning' : st.soaked > 0 ? 'soaked' : null, a = b.act, tr = T && T.of === b, look = b.foe && b.up ? wrap(Math.atan2(b.foe.x - b.x, b.foe.z - b.z) - b.face) : tr ? 0 : null;
             const state = b.asleep ? 'winded' : tr ? (T.how === 'proud' && T.pose === 'bow' ? 'bow' : 'idle') : b.state === 'winded' && b.kind.guardian ? 'bow' : b.you && T?.how === 'proud' && T.pose === 'bow' && !W.input.hold ? 'bow' : b.state === 'winded' ? 'winded' : st.dazed > 0 ? 'hurt' : b.state;
-            c.u.uWarnCol.value.setHex(a?.m ? ELEMENTS[a.m.el].col : 0xff9a4a);
+            c.u.uWarnCol.value.setHex(a?.m?.el ? ELEMENTS[a.m.el].col : 0xff9a4a);
             c.animate(q, { speed: a && a.phase === 'go' && (a.kind === 'lunge' || a.kind === 'dodge') ? 0 : b.speed || 0, turn: b.turn, state, act: tr && T.pose === 'bluff' ? { kind: 'lunge', phase: 'go', k: 0.5 } : a, warn: a?.phase === 'tell' && !b.tame ? 0.35 + 0.65 * a.k : b.edge > 0 ? 0.25 : 0, flash: b.flash, mood: b.brain.mode === 'fight' || (tr && T.how === 'proud') ? 1 : 0, tint: on && TINT[on], look: look === null ? null : { x: Math.sin(look), y: 0 }, hop: b.y / c.scale, happy: b.happy > 0 });
         }
         this.fx.draw(dt, W); this.cam.follow(real, Y, foe, { trial: T, scene }); const p = _v.set(Y.x, height(Y.x, Y.z), Y.z);

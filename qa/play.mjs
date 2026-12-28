@@ -4,20 +4,23 @@
 // node qa/play.mjs phone|wide|tablet|computer     needs Playwright (CI installs it; .github/workflows/ci.yml). Pictures go to qa/shots/.
 // ============================================================
 import { chromium } from 'playwright'; import fs from 'node:fs'; import { serve } from './serve.mjs';
-const SIZES = { phone: { w: 393, h: 852, touch: true, k: 2 }, wide: { w: 852, h: 393, touch: true, k: 2 }, tablet: { w: 1180, h: 820, touch: true, k: 1 }, computer: { w: 1440, h: 900, touch: false, k: 1 } };
+const SIZES = { phone: { w: 393, h: 852, touch: true, k: 1.25 }, wide: { w: 852, h: 393, touch: true, k: 1.25 }, tablet: { w: 1180, h: 820, touch: true, k: 1 }, computer: { w: 1440, h: 900, touch: false, k: 1 } };
 const name = process.argv[2] || 'phone', D = SIZES[name], out = new URL('./shots/', import.meta.url).pathname; fs.mkdirSync(out, { recursive: true });
 const server = await serve(8151), browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const ctx = await browser.newContext({ viewport: { width: D.w, height: D.h }, deviceScaleFactor: D.k, hasTouch: D.touch, isMobile: D.touch }), page = await ctx.newPage(); page.setDefaultTimeout(90000);
 const errors = [], bad = []; page.on('pageerror', e => errors.push('page: ' + (e.stack || e))); page.on('console', m => { if (m.type() === 'error' || /THREE|shader|WebGL.*(error|invalid)/i.test(m.text())) errors.push(m.type() + ': ' + m.text().slice(0, 1200)); });
 const ok = (v, what) => { console.log((v ? 'ok   ' : 'FAIL ') + what); if (!v) bad.push(what); };
 let n = 0; const frames = k => page.evaluate(async k => { const g = window.__game, to = g.shown + k; const t0 = performance.now(); while (g.shown < to && performance.now() - t0 < 60000 && !window.__errors.length) await new Promise(r => setTimeout(r, 30)); }, k);
-const shot = async (id, k = 3) => { await frames(k); await page.screenshot({ path: `${out}${name}-${String(n++).padStart(2, '0')}-${id}.png` }); };
+const LOG = process.env.SHOTS_IN_LOG === '1';      // print the pictures too, for someone who can read the run's log but not its files
+const shot = async (id, k = 3) => { await frames(k); const file = `${name}-${String(n++).padStart(2, '0')}-${id}`; await page.screenshot({ path: `${out}${file}.png` }); if (LOG) { const b = (await page.screenshot({ type: 'jpeg', quality: 62 })).toString('base64'); console.log(`::group::picture ${file}`); for (let i = 0; i < b.length; i += 6000) console.log('@' + file + '@' + b.slice(i, i + 6000)); console.log('::endgroup::'); } };
+const light = on => page.evaluate(on => window.__game.R.setQuality(on ? 'battery' : 'high'), on);
 const G = (f, a) => page.evaluate(f, a), t0 = Date.now(), mark = s => console.log(`     ${((Date.now() - t0) / 1000).toFixed(1)} s ${s}`);
 try {
     await page.goto('http://localhost:8151/?qa&mute&picture=high'); await page.waitForFunction(() => window.__game?.state === 'title' || window.__errors?.length); mark('title');
     ok(!(await G(() => window.__errors.length)), 'it opens'); await shot('title', 4);
     await page.getByRole('button', { name: 'Wake up' }).click(); await shot('choose', 4); await page.getByRole('button', { name: 'The next one' }).click(); await shot('choose2', 5); await page.getByRole('button', { name: 'The one before' }).click(); await page.getByRole('button', { name: /^Be a/ }).click();
     ok(await G(() => window.__game.state === 'play'), 'playing two taps after the title'); mark('play'); await shot('start', 5);
+    await light(true);
     // Real input: walk with the stick or the keys, strike, a move, a dodge.
     const at0 = await G(() => ({ x: window.__game.world.you.x, z: window.__game.world.you.z }));
     const cdp = D.touch ? await ctx.newCDPSession(page) : null, T = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, id = 1]) => ({ x, y, id })) });
@@ -26,7 +29,7 @@ try {
     const did = await G(() => { const g = window.__game, w = g.world; window.__did = []; const y = w.you; for (const k of ['strike', 'use', 'dodge']) { const f = y[k]; y[k] = function (...a) { const r = f.apply(this, a); window.__did.push([k, r, a[0]]); return r; }; } return true; }); void did;
     if (D.touch) { const X = D.w * 0.62, Y = D.h * 0.45; await T('touchStart', [[X, Y]]); await T('touchEnd', []); await frames(12); await T('touchStart', [[X, Y]]); await T('touchMove', [[X, Y - 26]]); await T('touchMove', [[X, Y - 70]]); await T('touchEnd', []); await frames(25); await T('touchStart', [[90, D.h - 130]]); await T('touchMove', [[140, D.h - 130]]); await T('touchEnd', []); await frames(6); }
     else { await page.mouse.click(700, 500); await frames(12); await page.keyboard.press('ArrowUp'); await frames(25); await page.keyboard.press('Space'); await frames(6); }
-    const D_ = await G(() => window.__did); ok(D_.some(d => d[0] === 'strike'), 'a tap strikes'); ok(D_.some(d => d[0] === 'use' && d[2] === 0), 'a swipe up is the first move'); ok(D_.some(d => d[0] === 'dodge'), 'a flick dodges'); await shot('move', 1);
+    const D_ = await G(() => window.__did); ok(D_.some(d => d[0] === 'strike'), 'a tap strikes'); ok(D_.some(d => d[0] === 'use' && d[2] === 0), 'a swipe up is the first move'); ok(D_.some(d => d[0] === 'dodge'), 'a flick dodges'); await light(false);
     // Staged moments, to be looked at.
     const stage = async (id, f, k = 6) => { const r = await G(f); await shot(id, k); return r; };
     await G(() => { const g = window.__game, s = g.newSave('burrl'); s.you.level = 5; s.pack = [{ uid: 1, kind: 'skirl', level: 4, xp: 0, moves: ['galedart', 'whirl', 'pounce', 'screech'], wins: 3 }, { uid: 2, kind: 'dewsnout', level: 4, xp: 0, moves: ['gush', 'mudslick', 'tailsweep', 'dewveil'], wins: 1 }]; s.with = [1, 2]; s.uid = 2; s.cry = 70; s.met = { skirl: { beat: 2, joined: 1 }, dewsnout: { beat: 1, joined: 1 }, kilnhorn: { beat: 1, joined: 0 } }; s.seen = { move: 1, strike: 1, warn: 1, swipe: 1, win: 1, friend: 1, goal: 1, friend2: 1 }; s.at = { x: 36, z: 22 }; g.play(s); });
