@@ -8,7 +8,7 @@ import { THREE } from '../engine/lib.js';
 import { dress, seeded, wind } from '../engine/Kit.js';
 import { quality } from '../engine/Renderer.js';
 import * as Land from '../sim/land.js';
-import { VALLEY as V } from '../data/valley.js';
+import { WORLD } from '../data/lands.js';
 import { GROWTH_COLOURS } from '../data/moods.js';
 import { noise2 } from '../sim/rng.js';
 
@@ -32,22 +32,26 @@ class Patch {
         this.mesh.instanceMatrix.needsUpdate = this.mesh.instanceColor.needsUpdate = true;
     }
 }
-const bare = (x, z) => (z < 66 && z > -58 && Math.abs(x - Land.pathX(z)) < 1.7) || Math.hypot(x - V.den.x, z - V.den.z) < 5 || Math.hypot(x - V.ring.x, z - V.ring.z) < V.ring.r - 1;
+const V = WORLD.lands[0], D = WORLD.den, bare = (x, z) => Land.path(x, z) < 1.7 || Math.hypot(x - D.x, z - D.z) < 5 || WORLD.lands.some(l => Math.abs(x - l.ring.x) < l.ring.r && Math.hypot(x - l.ring.x, z - l.ring.z) < l.ring.r - 1);
+// What each kind of ground will bear: blades (how many of a hundred spots, how tall), flowers, ferns.
+const BEARS = { grass: [0.95, 1, 0.6, 1], meadow: [0.95, 1.35, 0.6, 1], moss: [0.6, 1, 0.25, 1], ash: [0.16, 0.66, 0, 0], dust: [0.3, 0.75, 0.2, 0.1], clay: [0.1, 0.6, 0.05, 0.1], amber: [0.8, 1, 0.3, 0.9], peat: [0.7, 1.2, 0.2, 0.6], snow: [0.17, 0.8, 0.12, 0.1], scree: [0.12, 0.7, 0.08, 0.05] };
+/** How far under water a spot is (under nothing: above it), or -9 with no pond about. */
+const under = (x, z) => { const p = Land.pondAt(x, z, 1.7); return p ? p.ice ? (Land.pondAt(x, z, 1.05) ? 1 : -9) : p.level - Land.height(x, z) : -9; };
 
 export class Grass {
     constructor(scene) {
-        const hi = quality.tier === 'high'; this.G = GROWTH_COLOURS.spring;
+        const hi = quality.tier === 'high'; this.valley = GROWTH_COLOURS.spring; const G = p => p.land === V ? this.valley : GROWTH_COLOURS[p.land.mood];
         const tall = (x, z) => 0.5 + noise2(x * 0.08, z * 0.08, 61) * 0.9;
         this.blades = new Patch(scene, tuft(), { step: 0.46, side: hi ? 84 : 56, grow: (x, z, r1, r2, r3, c) => {
-            if (bare(x, z)) return 0; const p = Land.place(x, z), w = V.pond.level - Land.height(x, z); if (w > -0.12) return 0; const ash = p.ground === 'ash'; if (r3 > (ash ? 0.16 : p.ground === 'moss' ? 0.6 : 0.95)) return 0;
-            c.setHex(ash ? 0x8a6a4c : this.G.grass[Math.floor(r2 * 3)]); if (p.ground === 'moss') c.multiplyScalar(0.72); c.multiplyScalar(0.8 + 0.2 * r3); return (ash ? 0.24 : 0.36) * tall(x, z) * (0.7 + r1 * 0.6) * (p.open ? 1.35 : 1); } });
-        this.blooms = new Patch(scene, flower(), { step: 1.1, side: hi ? 34 : 24, grow: (x, z, r1, r2, r3, c) => { if (bare(x, z)) return 0; const p = Land.place(x, z); if (p.ground === 'ash' || V.pond.level - Land.height(x, z) > -0.2 || noise2(x * 0.11, z * 0.11, 70) < (p.open ? 0.5 : 0.62) || r3 > (p.ground === 'moss' ? 0.25 : 0.6)) return 0; c.setHex(this.G.flowers[Math.floor((noise2(x * 0.05, z * 0.05, 90) * 0.7 + r2 * 0.3) * 3.99)]); return 0.6 + r1 * 0.35; } });
+            if (bare(x, z)) return 0; const p = Land.place(x, z); if (under(x, z) > -0.12) return 0; const B = BEARS[p.ground], ash = p.ground === 'ash'; let k = B[0]; if (k < 0.5 && !ash) k *= noise2(x * 0.13, z * 0.13, 66) * 2.4; if (r3 > k) return 0;
+            c.setHex(ash ? 0x8a6a4c : G(p).grass[Math.floor(r2 * 3)]); if (p.ground === 'moss') c.multiplyScalar(0.72); c.multiplyScalar(0.8 + 0.2 * r3); return 0.36 * B[1] * tall(x, z) * (0.7 + r1 * 0.6) * (p.open && B[0] > 0.5 ? 1.1 : 1); } });
+        this.blooms = new Patch(scene, flower(), { step: 1.1, side: hi ? 34 : 24, grow: (x, z, r1, r2, r3, c) => { if (bare(x, z)) return 0; const p = Land.place(x, z); if (r3 > BEARS[p.ground][2] || noise2(x * 0.11, z * 0.11, 70) < (p.open ? 0.5 : 0.62) || under(x, z) > -0.2) return 0; c.setHex(G(p).flowers[Math.floor((noise2(x * 0.05, z * 0.05, 90) * 0.7 + r2 * 0.3) * 3.99)]); return 0.6 + r1 * 0.35; } });
         this.ferns = new Patch(scene, fern(), { step: 1.5, side: hi ? 34 : 24, grow: (x, z, r1, r2, r3, c) => {
-            if (bare(x, z)) return 0; const p = Land.place(x, z), w = V.pond.level - Land.height(x, z);
-            if (w > -0.35 && w < 0.35 && Math.hypot(x - V.pond.x, z - V.pond.z) < 40) { c.setHex(0x8aa050); return r3 < 0.6 ? 1.5 + r1 * 0.5 : 0; } if (w > -0.3) return 0; const t = noise2(x * 0.1, z * 0.1, 80); if (p.ground === 'ash' || t < (p.fern || p.roots ? 0.48 : 0.62) || r3 > 0.75) return 0; c.setHex(this.G[p.roots ? 'snarl' : 'oak'][Math.floor(r2 * 3)]); return 0.62 + r1 * 0.4; } });
+            if (bare(x, z)) return 0; const p = Land.place(x, z), w = under(x, z), g = G(p);
+            if (w > -0.35 && w < 0.35 && p.land.id !== 'noon' && p.land.id !== 'rime') { c.setHex(p.land === V ? 0x8aa050 : 0xb89a48); return r3 < (p.land === V ? 0.6 : 0.24) ? 1.5 + r1 * 0.5 : 0; } if (w > -0.3) return 0; const t = noise2(x * 0.1, z * 0.1, 80); if (t < (p.fern || p.roots ? 0.48 : 0.62) || r3 > 0.75 * BEARS[p.ground][3]) return 0; c.setHex((g[p.roots ? 'snarl' : 'oak'] || g.grass)[Math.floor(r2 * 3)]); return 0.62 + r1 * 0.4; } });
     }
     // Flowers, in drifts.
-    dress(mood) { this.G = GROWTH_COLOURS[mood]; this.blades.reset(); this.ferns.reset(); this.blooms.reset(); }
+    dress(valley) { this.valley = GROWTH_COLOURS[valley]; this.blades.reset(); this.ferns.reset(); this.blooms.reset(); }
     update(p) { wind.hero.value.set(p.x, p.y, p.z); this.blades.update(p); this.ferns.update(p); this.blooms.update(p); }
 }
 function geo(pos, col) { const g = new THREE.BufferGeometry(), n = pos.length / 3; g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return g; }

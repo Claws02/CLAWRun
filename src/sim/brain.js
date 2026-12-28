@@ -21,7 +21,7 @@ export function think(b, dt) {
     const W = b.world, Y = W.you, d = b.dist(Y), R = W.r;
     if (n.from && n.mode !== 'fight' && n.mode !== 'away') return fight(b, n, n.from);       // struck: that settles it
     // Whoever the Lull has hold of doesn't roam: it stands where it was left, and goes for anybody who comes near.
-    if (b.lulled && (n.mode === 'graze' || n.mode === 'notice')) { stop(b); b.look = d < 14 ? angle(Y.x - b.x, Y.z - b.z) : null; if (Y.up && !W.trial && d < 8.5) fight(b, n, Y); return; }
+    if (b.lulled && (n.mode === 'graze' || n.mode === 'notice')) { if (Math.hypot(b.x - b.home.x, b.z - b.home.z) > 1.8) { b.look = null; toward(b, b.home.x, b.home.z, 0.7); } else { stop(b); b.look = d < 14 ? angle(Y.x - b.x, Y.z - b.z) : null; } if (Y.up && !W.trial && d < 8.5) fight(b, n, Y); return; }
     switch (n.mode) {
     case 'graze': {
         b.look = null; if (n.wait <= 0) { n.wait = R.in(1.5, 4.5); if (R.chance(0.6)) { const a = R() * 6.283, l = R.in(1, 5); n.to = { x: b.home.x + Math.cos(a) * l, z: b.home.z + Math.sin(a) * l }; } else n.to = null; }

@@ -46,7 +46,7 @@ export const WORLD = {
                 { kind: 'wickwing', x: -14, z: -45, level: [8, 9], n: 1 },
             ],
             stones: [
-                { id: 'downs', name: 'Skirl Downs',   x: 20,  z: 9,   guard: { kind: 'skirl', name: 'Jink', level: 3 } },
+                { id: 'downs', name: 'Skirl Downs',   x: 20,  z: 9,   guard: { kind: 'skirl', name: 'Jink', level: 2 } },
                 { id: 'mere',  name: 'Mirror Mere',   x: -34, z: 29,  guard: { kind: 'dewsnout', name: 'Slub', level: 5 } },
                 { id: 'ridge', name: 'Kiln Ridge',    x: 62,  z: 6,   guard: { kind: 'kilnhorn', name: 'Clinker', level: 7, with: [['kilnhorn', 5]] } },
                 { id: 'snarl', name: 'The Snarlwood', x: -7,  z: -36 },
@@ -54,7 +54,7 @@ export const WORLD = {
             berries: [{ x: -70, z: 44 }, { x: 74, z: -26 }, { x: -44, z: -44 }],
             paths: [[[8, 30], [16, 12], [40, 10], [62, 2], [84, 0]], [[3, 38], [-18, 32], [-36, 26], [-60, 27], [-84, 20]], [[0, -52], [0, -84]]],
         },
-        { id: 'noon', name: 'The Long Noon', x: 206, z: 4, edge: 84, mood: 'noon', trees: 150, level: [9, 16],
+        { id: 'noon', name: 'The Long Noon', x: 206, z: 4, edge: 84, mood: 'noon', trees: 230, level: [9, 16],
             ring: { x: 264, z: 14, r: 15 }, old: { kind: 'oldswelter', level: 16 },
             ponds: [{ x: 178, z: -46, rx: 9, rz: 7, level: 0.7, hot: 1 }, { x: 196, z: -56, rx: 6, rz: 5, level: 0.8, hot: 1 }, { x: 164, z: -30, rx: 5, rz: 4, level: 0.8, hot: 1 }],
             places: [
@@ -84,7 +84,7 @@ export const WORLD = {
             berries: [{ x: 160, z: 52 }, { x: 212, z: -68 }, { x: 236, z: 66 }],
             paths: [[[84, 0], [108, -2], [132, -2], [150, 2], [164, 9], [190, 20], [212, 14], [228, -6], [240, -8], [252, 8], [264, 14]], [[164, 9], [174, -14], [186, -30], [206, -32], [228, -6]]],
         },
-        { id: 'fen', name: 'Lastlight Fen', x: -206, z: 6, edge: 84, mood: 'fen', trees: 240, level: [15, 22],
+        { id: 'fen', name: 'Lastlight Fen', x: -206, z: 6, edge: 84, mood: 'fen', trees: 300, level: [15, 22],
             ring: { x: -264, z: 10, r: 15 }, old: { kind: 'oldmizzle', level: 22 },
             ponds: [{ x: -186, z: 44, rx: 12, rz: 9, level: -0.35 }, { x: -210, z: 54, rx: 9, rz: 7, level: -0.35 }, { x: -212, z: 30, rx: 10, rz: 7, level: -0.35 }, { x: -168, z: 40, rx: 6, rz: 5, level: -0.35 }, { x: -236, z: -26, rx: 13, rz: 10, level: -0.35 }, { x: -252, z: -40, rx: 8, rz: 7, level: -0.35 }, { x: -216, z: -10, rx: 7, rz: 6, level: -0.35 }],
             places: [
@@ -114,7 +114,7 @@ export const WORLD = {
             berries: [{ x: -152, z: 56 }, { x: -206, z: -66 }, { x: -270, z: 48 }],
             paths: [[[-84, 20], [-108, 17], [-132, 14], [-150, 12], [-166, 16], [-190, 14], [-200, 0], [-222, 4], [-240, 0], [-252, 8], [-264, 10]], [[-166, 16], [-176, -8], [-188, -22], [-200, 0]], [[-190, 14], [-198, 26], [-200, 42]]],
         },
-        { id: 'rime', name: 'Rimefell', x: 0, z: -208, edge: 86, mood: 'rime', trees: 260, level: [21, 28],
+        { id: 'rime', name: 'Rimefell', x: 0, z: -208, edge: 86, mood: 'rime', trees: 350, level: [21, 28],
             ring: { x: 0, z: -270, r: 15 }, old: { kind: 'oldrime', level: 28 },
             ponds: [{ x: -34, z: -196, rx: 22, rz: 17, level: 3.2, ice: 1 }],
             places: [

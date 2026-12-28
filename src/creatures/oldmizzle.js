@@ -2,7 +2,7 @@
 export default {
     id: 'oldmizzle', name: 'Old Mizzle', el: 'water', temper: 'shy', plan: 'quad', guardian: true, scale: 2.5,
     says: 'The autumn, as long as a bend in a river. It rains a little wherever it is.',
-    stats: { heart: 620, might: 0.78, hide: 1.25, pace: 5.0 }, r: 1.7, swims: true,
+    stats: { heart: 620, might: 1.06, hide: 1.25, pace: 5.0 }, r: 1.7, swims: true,
     strike: 'nip', moves: ['bogwave', 'gush', 'mudslick', 'tailsweep'],
     fight: { mood: 'mizzle', tune: 'guardian', wakes: 'Go through the gaps.', rages: 'The water is coming up.', acts: [
         [['tailsweep', 6, 'near'], ['gush', 5, 'near'], ['bogwave', 7, '']],

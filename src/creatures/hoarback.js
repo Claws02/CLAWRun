@@ -3,7 +3,7 @@ const skirt = Array.from({ length: 40 }, (_, i) => { const u = (i % 20) / 19, o 
 export default {
     id: 'hoarback', name: 'Hoarback', el: 'water', temper: 'proud', plan: 'quad',
     says: 'A shaggy hill of a thing that has let the frost settle. In no hurry at all.',
-    stats: { heart: 100, might: 1.16, hide: 1.24, pace: 5.8 }, r: 0.64,
+    stats: { heart: 94, might: 1.1, hide: 1.18, pace: 5.8 }, r: 0.64,
     strike: 'butt', moves: ['icebreaker', 'rimebreath', 'quakestomp', 'bristle'],
     gap: 4.6, every: 2.8, voice: { pitch: 78, rough: 0.7, long: 0.75 },
     body: {

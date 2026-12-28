@@ -3,7 +3,7 @@ const antler = (p, r, r2) => ({ b: 'head*', t: 'tube', p: p.map((q, i) => [...q,
 export default {
     id: 'oldrime', name: 'Old Rime', el: 'air', temper: 'shy', plan: 'hop', guardian: true, scale: 2.5,
     says: 'The hare the winter runs after. You hear it land, and then it\'s somewhere else.',
-    stats: { heart: 540, might: 0.76, hide: 1.2, pace: 6.2 }, r: 1.5,
+    stats: { heart: 540, might: 1.16, hide: 1.2, pace: 6.2 }, r: 1.5,
     strike: 'kick', moves: ['longleap', 'rimebreath', 'leafstorm', 'tailsweep'],
     fight: { mood: 'blizzard', tune: 'guardian', wakes: 'It\'s behind you.', rages: 'It isn\'t landing once any more.', acts: [
         [['longleap', 7, 'far'], ['longleap', 3, ''], ['rimebreath', 6, 'near'], ['tailsweep', 4, 'near']],

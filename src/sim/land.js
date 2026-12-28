@@ -78,9 +78,9 @@ function scatter() {
     const free = (x, z, d) => hyp(x - W.den.x, z - W.den.z) > W.den.r + 3 + d && !W.lands.some(l => hyp(x - l.ring.x, z - l.ring.z) < l.ring.r + 1 + d) && path(x, z) > 3.2 + d && water(x, z) < 0.02 && !((q) => q && height(x, z) < q.level + 0.25)(pondAt(x, z, 1.7)) && !HOMES.some(h => hyp(h.x - x, h.z - z) < 6 + d) && ![...STONES, ...BERRIES].some(h => hyp(h.x - x, h.z - z) < 4 + d) && hyp(x - W.last.x, z - W.last.z) > 9 && !close(x, z, d);
     W.lands.forEach((L, li) => {
         const r = rng(W.seed + li * 31); let n = 0;
-        for (let i = 0; i < 1500 && n < L.trees; i++) {
+        for (let i = 0; i < (L === VALLEY ? 1500 : 2600) && n < L.trees; i++) {
             const a = r() * 6.283, d = Math.sqrt(r()) * (L.edge + 14), x = L.x + Math.cos(a) * d, z = L.z + Math.sin(a) * d, p = place(x, z), edge = d > L.edge - 6;
-            const thick = noise2(x * 0.05, z * 0.05, 9) + (edge ? 0.35 : 0); if (thick < (p.open ? 0.74 : p.thick ? 0.3 : p.roots ? 0.4 : 0.47)) continue; if (p.land !== L) continue;
+            const thick = noise2(x * 0.05, z * 0.05, 9) + (edge ? 0.35 : 0); if (thick < (p.open ? (L === VALLEY ? 0.74 : 0.6) : p.thick ? 0.3 : p.roots ? 0.4 : L === VALLEY ? 0.47 : 0.38)) continue; if (p.land !== L) continue;
             const t = p.rocks && r() < 0.4 ? 'rock' : r() < 0.1 ? 'rock' : r.pick(p.trees), s = t === 'rock' ? r.in(0.6, 1.5) : r.in(0.8, 1.25) * (edge ? 1.2 : 1), rr = R[t] * s;
             if (free(x, z, t === 'rock' ? 1.4 : t === 'mesa' ? 4 : edge ? 1.1 : 2.4)) { n++; add({ t, x, z, r: rr, s, seed: Math.floor(r() * 1e4), v: Math.floor(r() * 3), turn: r() * 6.283 }); }
         }

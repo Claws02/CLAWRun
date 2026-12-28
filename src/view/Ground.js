@@ -69,9 +69,9 @@ function pond(p) {
     for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + (i + 1) % n; idx.push(a, b, a + n, b, b + n, a + n); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aDeep', new THREE.Float32BufferAttribute(dep, 1)); g.setIndex(idx); g.computeVertexNormals();
     const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: true, side: THREE.DoubleSide,
-        uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uTime: wind.time, uHigh: sky.high, uLow: sky.low, uSun: sky.sun, uDir: sky.dir, uIce: { value: 0 }, uRip: { value: ripples.list } },
+        uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uTime: wind.time, uHigh: sky.high, uLow: sky.low, uSun: sky.sun, uDir: sky.dir, uIce: { value: 0 }, uHot: { value: p.hot ? 1 : 0 }, uRip: { value: ripples.list } },
         vertexShader: `attribute float aDeep; varying float vDeep; varying vec3 vW; #include <fog_pars_vertex>\nvoid main() { vDeep = aDeep; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition; #include <fog_vertex>\n}`.replace(/#include/g, '\n#include'),
-        fragmentShader: `uniform float uTime, uIce; uniform vec3 uHigh, uLow, uSun, uDir; uniform vec4 uRip[6]; varying float vDeep; varying vec3 vW;
+        fragmentShader: `uniform float uTime, uIce, uHot; uniform vec3 uHigh, uLow, uSun, uDir; uniform vec4 uRip[6]; varying float vDeep; varying vec3 vW;
 #include <fog_pars_fragment>
 float h(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
 float n(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
@@ -85,6 +85,7 @@ void main() {
     float f = 0.04 + 0.8 * pow(1.0 - max(dot(N, V), 0.0), 4.0);
     vec3 skyc = mix(uLow, uHigh, smoothstep(0.0, 0.55, R.y));
     vec3 body = mix(vec3(0.24, 0.44, 0.38), vec3(0.05, 0.2, 0.25), smoothstep(0.0, 1.5, vDeep));
+    body = mix(body, mix(vec3(0.55, 0.78, 0.66), vec3(0.12, 0.5, 0.55), smoothstep(0.0, 0.8, vDeep)), uHot);
     vec3 c = mix(body, skyc, clamp(f + 0.22, 0.0, 1.0));
     c += uSun * pow(max(dot(R, normalize(uDir)), 0.0), 240.0) * 1.6;
     float edge = smoothstep(0.16, 0.02, vDeep + 0.05 * sin(uTime * 1.2 + p.x * 0.8 + p.y)) * (0.5 + 0.5 * n(p * 5.0 + t * 0.4)); c = mix(c, vec3(0.92, 0.97, 0.94), edge * 0.5 + ring * 0.35);
@@ -93,5 +94,5 @@ void main() {
     gl_FragColor = vec4(c, max(a, uIce * smoothstep(-0.02, 0.05, vDeep) * 0.96)); 
 #include <fog_fragment>
 }` });
-    const m = new THREE.Mesh(g, mat); m.renderOrder = 1; m.name = 'Pond'; return m;
+    const m = new THREE.Mesh(g, mat); m.renderOrder = 1; m.name = 'Pond'; m.userData.p = p; return m;
 }

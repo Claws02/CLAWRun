@@ -269,7 +269,7 @@ export class World {
         if (o === this.lull) { this.save.lull = true; this.lull = null; for (const g of this.ghosts) this.remove(g); this.ghosts = []; this.say('bowed', { kind, last: true }); return; }
         if (first) { this.save.old.push(kind); this.ways(); this.say('bowed', { kind, gift: GIFTS[kind], way: WORLD.ways.find(w => w.opens === kind) || null }); return; }
         // Once the story is over, a rematch turns the year.
-        this.save.season = (this.save.season || 0) + 1; for (const b of [...this.bodies]) if (!b.tame && !b.kind.guardian) this.remove(b); for (const n of this.nests) { n.body = null; n.wait = 0; } this.fill(true); this.say('season', { season: this.season });
+        this.save.season = (this.save.season || 0) + 1; for (const b of [...this.bodies]) if (!b.tame && !b.kind.guardian) this.remove(b); for (const n of this.nests) { n.body = null; n.wait = 0; } this.fill(true); this.say('season', { season: this.season, kind });
     }
     /** The end: the Lull comes down onto the open grass, and the old ones come and stand round it. */
     bringLull() {

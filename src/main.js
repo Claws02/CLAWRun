@@ -1,14 +1,15 @@
 // ============================================================
 // MAIN — starts the game, and passes things between the world, the picture, the sound and your hands
 // ============================================================
-// States: loading → title → choose → play ⇄ (paused | pack | year), settings over title or pause. The world only moves in `play`.
+// States: loading → title → choose → play ⇄ (paused | pack | talk | year | ending), settings over title or pause. The world only moves in `play`.
 // ============================================================
 import * as R from './engine/Renderer.js';
 import { Stage, faces } from './view/Stage.js';
 import { World, newSave } from './sim/world.js';
 import { height, pathX } from './sim/land.js';
 import { FEEL } from './data/feel.js';
-import { VALLEY, season } from './data/valley.js';
+import { WORLD, season } from './data/lands.js';
+import { CREATURES } from './creatures/index.js';
 import { Hud } from './ui/Hud.js';
 import { Input } from './ui/Input.js';
 import { screens } from './ui/Screens.js';
@@ -32,11 +33,23 @@ function choose() { const L = { tall: [4.3, 0.02, 0], short: [3.5, 0.5, 1.5], wi
 function options(back) { screens.settings({ back, quality: k => R.setQuality(k) }); }
 
 // ---- playing ------------------------------------------------------------------------------------------------------------------------
-function play(save) { world = new World({ save, seed: (Date.now() & 0xffff) + 1 }); scene = null; stage.dress(season(save.season || 0).mood); stage.enter(world); hud.enter(world); screens.close(); set('play'); owed = 0; keep(); canvas.focus({ preventScroll: true }); }
-function pause() { if (state === 'play') { set('paused'); keep(); } screens.pause({ busy: world.fighting || world.trial, resume, pack: () => pack(), options: () => options(pause), den: () => { world.home(); resume(); }, quit: () => { keep(); title(); } }); }
+function play(save) { said.length = 0; world = new World({ save, seed: (Date.now() & 0xffff) + 1 }); scene = null; stage.dress(season(save.season || 0).mood); stage.enter(world); hud.enter(world); screens.close(); set('play'); owed = 0; keep(); canvas.focus({ preventScroll: true }); }
+function pause() { if (state === 'play') { set('paused'); keep(); } screens.pause({ busy: world.fighting || world.trial, resume, pack: () => pack(), options: () => options(pause), map: () => pack('map'), den: () => { world.home(true); resume(); }, quit: () => { keep(); title(); } }); }
 function resume() { screens.close(); set('play'); last = 0; canvas.focus({ preventScroll: true }); }
-function pack(tab) { if (world.trial) return; if (state === 'play') set('paused'); screens.pack({ world, faces: pics, tab, done: () => { keep(); resume(); }, keys: !input.touch, changed: k => { if (k === 'pack') world.callPack(); world.you.moves = world.save.you.moves; } }); }
+function pack(tab) { if (world.trial) return; if (state === 'play') set('paused'); screens.pack({ world, faces: pics, tab, travel: id => { if (world.travel(id)) { keep(); resume(); } }, done: () => { keep(); resume(); }, keys: !input.touch, changed: k => { if (k === 'pack') world.callPack(); world.you.moves = world.save.you.moves; } }); }
+// ---- somebody has something to say, or the year does: once what just happened has been seen, one after another -----------------------------
+const said = []; let hush = 0;
+function speak(e) {
+    if (e.type === 'season') { set('year'); sound.sting('season'); return screens.year({ s: e.season, who: CREATURES[e.kind].name, go: after }); } if (e.type === 'ending') { set('ending'); sound.sting('season'); return screens.ending({ save: world.save, go: after }); }
+    const Y = world.you, nan = world.nan, near = e.who === 'nan' && !e.self && Math.hypot(nan.x - Y.x, nan.z - Y.z) < 14, K = e.self ? Y.kind : CREATURES[e.who], tall = innerHeight > innerWidth; set('talk'); Y.vx = Y.vz = 0; Y.speed = 0;
+    if (near) { const a = Math.atan2(nan.x - Y.x, nan.z - Y.z); Y.face = a; nan.face = a + Math.PI; scene = () => ({ yaw: a + 0.75 + Math.sin(now() * 0.3) * 0.05, pitch: 0.2, dist: tall ? 6.4 : 5, x: (Y.x + nan.x) / 2, y: height(nan.x, nan.z) + (tall ? -0.3 : 0.1), z: (Y.z + nan.z) / 2 }); }
+    else { const y0 = stage.cam.yaw; scene = () => ({ yaw: y0 + Math.sin(now() * 0.25) * 0.12, pitch: 0.2, dist: tall ? 6 : 5, x: Y.x, y: height(Y.x, Y.z) + (tall ? -0.2 : 0.1), z: Y.z }); }
+    screens.talk({ name: e.self ? 'You' : e.name || K.name, face: pics[K.id], lines: e.lines, done: after, line: i => sound.voice({ kind: K, size: 1, x: Y.x, z: Y.z }, i % 2 ? 'ask' : 'call', 0.24) });
+}
+function after() { scene = null; keep(); if (said.length) speak(said.shift()); else resume(); }
+
 const on = {
+    map() { if (state === 'play') pack('map'); },
     strike() { if (world.you.strike()) hud.pressed(-1); }, move(s) { hud.pressed(s); if (world.you.use(s)) world.save.seen.swipe = 1; },
     dodge(x, y) { const Y = world.you; let d; if (x !== undefined) d = turn(x, -y); else if (Math.hypot(world.input.x, world.input.z) > 0.2) d = world.input; else d = { x: -Math.sin(Y.face), z: -Math.cos(Y.face) }; Y.dodge(d.x, d.z); },
     look(x, y) { stage.cam.orbit(x, y); }, cry() { if (state === 'play') world.callOut(); }, pack() { pack(); },
@@ -50,20 +63,22 @@ function answer(e) {
     switch (e.type) {
     case 'hurt': if (e.who.you && !e.soft) buzz(28); else if (e.from?.you && !e.strike) buzz(12); break; case 'slip': if (e.who.you) buzz([8, 30, 8]); break; case 'wakes': buzz([60, 60, 120]); break;
     case 'trialbeat': if (e.what === 'bluff') buzz(40); if (e.what === 'bow') buzz([15, 40, 15]); break;
-    case 'trialend': case 'home': case 'grew': case 'beaten': keep(); break;
-    case 'season': keep(); stage.dress(e.season.mood); set('year'); sound.sting('season'); screens.year({ s: e.season, go: resume }); break;
+    case 'stone': buzz([20, 40, 60]); keep(); break;
+    case 'trialend': case 'home': case 'travelled': case 'grew': case 'beaten': case 'berry': case 'bowed': case 'stepdone': keep(); break;
+    case 'season': keep(); stage.dress(e.season.mood); stage.light(1); said.push(e); hush = 0.9; break; case 'talk': said.push(e); hush = world.t < 1 ? 0.15 : 1.3; break; case 'ending': keep(); said.push(e); hush = 1.3; break;
     }
 }
 function advance(dt) {
     owed = Math.min(owed + dt * scale, 0.1); let n = 0; const o = turn(input.x, input.y); world.input.x = o.x; world.input.z = o.z; input.soft = world.trial?.how === 'shy';
-    while (owed >= FEEL.step && n++ < 6) { world.step(FEEL.step); owed -= FEEL.step; const E = world.events.splice(0); for (const e of E) { answer(e); if (state !== 'play') return; } }
+    while (owed >= FEEL.step && n++ < 6) { world.step(FEEL.step); owed -= FEEL.step; const E = world.events.splice(0); for (const e of E) answer(e); if (state !== 'play') return; }
+    if (said.length && (hush -= dt) <= 0 && !world.trial) speak(said.shift());
 }
 function frame(t) {
     requestAnimationFrame(frame); if (!world || lost) return; const real = last ? Math.min(0.25, (t - last) / 1000) : 1 / 60; last = t; const dt = Math.min(0.05, real);
     try {
-        if (state === 'play') { input.read(); scale = stage.pace(dt); world.save.played = (world.save.played || 0) + dt; advance(dt); if ((keepT += dt) > 12) { keepT = 0; keep(); } } else if (scene) { world.step(Math.min(1 / 60, dt)); world.events.length = 0; scale = 1; }
+        if (state === 'play') { input.read(); scale = stage.pace(dt); world.save.played = (world.save.played || 0) + dt; advance(dt); if ((keepT += dt) > 12) { keepT = 0; keep(); } } else if (scene && state !== 'talk') { world.step(Math.min(1 / 60, dt)); world.events.length = 0; scale = 1; }
         const moving = state === 'play' || scene; stage.draw(moving ? dt * scale : 0, moving ? dt : 0, { foe: foe(), scene: scene?.() }); if (state === 'play') hud.update(dt, stage, input);
-        sound.update(dt, { world: scene ? null : world, yaw: stage.cam.yaw, menu: state !== 'play' }); if (state === 'play') R.adapt(real); shown++;
+        sound.update(dt, { world: scene && state !== 'talk' ? null : world, yaw: stage.cam.yaw, menu: state !== 'play' }); if (state === 'play') R.adapt(real); shown++;
     } catch (e) { fail(e); }
 }
 /** Who the camera should keep in the picture. */
@@ -85,5 +100,5 @@ async function start() {
 }
 start().catch(e => { const no = !document.createElement('canvas').getContext('webgl2'); if (no) screens.oops('This browser can\'t draw the valley. It needs WebGL 2: try a newer browser.', () => location.reload()); else fail(e); });
 // For the tests (qa/), and for whoever builds: nothing in the game reads this.
-window.__game = { get world() { return world; }, get stage() { return stage; }, get state() { return state; }, get shown() { return shown; }, get input() { return input; }, play, pack, pause, resume, title, newSave, R, sound, settings, advance: (secs, f) => { for (let i = 0; i < secs * 60 && state === 'play'; i++) { f?.(world, i); world.step(1 / 60); for (const e of world.events.splice(0)) answer(e); } } };
-void VALLEY;
+window.__game = { get world() { return world; }, get stage() { return stage; }, get state() { return state; }, get shown() { return shown; }, get input() { return input; }, get said() { return said; }, play, pack, pause, resume, title, newSave, R, sound, settings, advance: (secs, f) => { for (let i = 0; i < secs * 60 && state === 'play'; i++) { f?.(world, i); world.step(1 / 60); for (const e of world.events.splice(0)) answer(e); } }, quiet() { said.length = 0; } };
+void WORLD;

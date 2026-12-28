@@ -92,6 +92,18 @@ class Sound {
         case 'youdown': this.voice(b, 'down', 0.5); this.sting('lost'); break;
         case 'frienddown': this.voice(b, 'hurt', 0.36); break; case 'friendup': this.voice(b, 'glad', 0.24); break;
         case 'wakes': this.note({ f: 50, to: 28, a: 0.2, d: 2, v: 0.8 }); this.voice(b, 'angry', 0.9); break; case 'rages': this.voice(b, 'angry', 0.9); break;
+        case 'stone': this.sting('stone'); this.noise({ f: 300, to: 1800, a: 0.4, d: 0.9, v: 0.2, q: 0.6, p }); break;
+        case 'chapter': this.sting('chapter'); break; case 'lullcomes': this.note({ f: 60, to: 34, a: 0.6, d: 2.6, v: 0.7 }); this.noise({ f: 900, to: 200, a: 0.8, d: 2, v: 0.25, q: 0.4 }); break;
+        case 'rested': [0, 5, 12].forEach((s, i) => this.note({ at: i * 0.1, f: 392 * 2 ** (s / 12), d: 0.5, v: 0.1 })); break;
+        case 'berry': [0, 4, 7, 12, 16].forEach((s, i) => this.note({ at: i * 0.07, f: 523 * 2 ** (s / 12), d: 0.4, v: 0.12, type: 'triangle' })); break;
+        case 'found': [0, 7].forEach((s, i) => this.note({ at: i * 0.09, f: 494 * 2 ** ((s + e.n * 2) / 12), d: 0.4, v: 0.13, type: 'triangle' })); break;
+        case 'stepdone': [7, 12].forEach((s, i) => this.note({ at: 0.15 + i * 0.12, f: 392 * 2 ** (s / 12), d: 0.5, v: 0.12 })); break;
+        case 'secondwind': this.sting('grew'); this.voice(b, 'call', 0.5); break; case 'woken': this.note({ f: 660, to: 990, d: 0.4, v: 0.08, p }); break;
+        case 'wave': this.note({ f: 196, to: 147, a: 0.05, d: 0.7, v: 0.24, type: 'sawtooth' }); break; case 'answered': this.voice(b, 'call', 0.8); break;
+        case 'bowed': this.sting('season'); this.noise({ f: 300, to: 3000, a: 0.8, d: 1.6, v: 0.24, q: 0.5 }); break;
+        case 'travelled': this.noise({ f: 500, to: 2600, a: 0.12, d: 0.5, v: 0.24, q: 0.8 }); this.note({ f: 392, to: 784, d: 0.5, v: 0.1 }); break;
+        case 'leapt': this.noise({ f: 300, to: 1500, a: 0.04, d: 0.3, v: 0.3, p }); break;
+        case 'slam': this.note({ f: 90, to: 34, d: 0.5, v: 0.4 + 0.4 * e.k, p }); this.thump(p, 0.8 + 0.6 * e.k); if (b.el === 'air' || b.kind.id === 'oldrime') for (let i = 0; i < 5; i++) this.note({ at: rnd(0, 0.2), f: rnd(1600, 3600), d: 0.15, v: 0.05, p }); break;
         case 'leap': case 'land': this.thump(p, 0.35); break;
         }
     }
@@ -99,12 +111,12 @@ class Sound {
     update(dt, { world = null, yaw = 0, menu = false } = {}) {
         if (!this.ctx) return; this.world = world; this.yaw = yaw;
         if (world) {
-            const Y = world.you, G = world.guardian, up = G && !G.asleep && G.up; this.ear = Y; if (!menu) this.play(up ? 'guardian' : TUNE_OF[(world.placeNow?.id) || world.placeNow] || 'valley'); this.score.danger = up ? (G.hp < G.max * 0.5 || Y.hp < Y.max * 0.3 ? 3 : 2) : world.fighting ? (Y.hp < Y.max * 0.3 ? 3 : 2) : 0;
-            const run = Math.min(1, (Y.speed || 0) / 8); this.wind.gain.setTargetAtTime(0.1 + run * 0.1, this.ctx.currentTime, 0.4);
+            const Y = world.you, G = world.guardian, up = G && !G.asleep && G.up; this.ear = Y; if (!menu) this.play(up ? G.kind.fight.tune || 'guardian' : TUNE_OF[world.placeNow?.id] || 'valley'); this.score.danger = up ? (G.hp < G.max * 0.5 || Y.hp < Y.max * 0.3 ? 3 : 2) : world.fighting ? (Y.hp < Y.max * 0.3 ? 3 : 2) : 0;
+            const run = Math.min(1, (Y.speed || 0) / 8); { const L = world.placeNow?.land?.id, quiet = world.quest?.mood === 'lull' && L === 'valley'; this.wind.gain.setTargetAtTime(quiet ? 0.015 : (L === 'rime' ? 0.2 : L === 'noon' ? 0.05 : 0.1) + run * 0.1, this.ctx.currentTime, 0.6); this.windF.frequency.setTargetAtTime(L === 'rime' ? 760 : L === 'noon' ? 300 : 420, this.ctx.currentTime, 1); this.still = quiet; }
             // Feet, by how fast they go.
             if (!menu && Y.up && Y.speed > 1 && Y.y < 0.05 && (this.stepT = (this.stepT || 0) - dt * Y.speed) < 0) { this.stepT = 2.1 * Y.size; this.noise({ f: rnd(240, 420), to: 150, d: 0.05, v: 0.1, type: 'lowpass', wet: 0 }); }
             // Birds in the day, somewhere.
-            if (!menu && !world.fighting && (this.bird = (this.bird ?? 3) - dt) < 0) { this.bird = rnd(3, 11); const f = rnd(2100, 3600), p = { x: Y.x + rnd(-16, 16), z: Y.z + rnd(-16, 16) }; for (let i = 0; i < 2 + Math.random() * 4; i++) this.note({ at: i * rnd(0.09, 0.16), f: f * rnd(0.92, 1.1), to: f * rnd(0.8, 1.25), d: 0.07, v: 0.05, p, wet: 0.5 }); }
+            if (!menu && !world.fighting && !this.still && (this.bird = (this.bird ?? 3) - dt) < 0) { this.bird = rnd(3, 11); const f = rnd(2100, 3600), p = { x: Y.x + rnd(-16, 16), z: Y.z + rnd(-16, 16) }; for (let i = 0; i < 2 + Math.random() * 4; i++) this.note({ at: i * rnd(0.09, 0.16), f: f * rnd(0.92, 1.1), to: f * rnd(0.8, 1.25), d: 0.07, v: 0.05, p, wet: 0.5 }); }
         } else { this.score.danger = 0; this.play('title'); this.wind.gain.setTargetAtTime(0.09, this.ctx.currentTime, 0.4); }
         this.score.update(dt);
     }

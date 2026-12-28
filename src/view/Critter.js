@@ -138,7 +138,7 @@ export class Critter {
     face(dt, S, out) {
         const u = this.u, m = S.act && !out ? 1 : S.mood || 0;
         if ((this.blink -= dt) < -0.14) this.blink = 1.6 + (this.t * 7.3 % 3.4);
-        const want = out ? 0.86 : S.happy ? 0.9 : S.state === 'bow' ? 0.8 : S.state === 'hurt' ? 0.75 : this.blink < 0 ? 1 : 0;
+        const want = out ? 0.86 : S.grey > 0.5 && !S.act ? 0.45 : S.happy ? 0.9 : S.state === 'bow' ? 0.8 : S.state === 'hurt' ? 0.75 : this.blink < 0 ? 1 : 0;
         this.lid += (want - this.lid) * min(1, dt * 26); u.uLid.value = this.lid;
         u.uMood.value += (m - u.uMood.value) * min(1, dt * 9);
         const L = S.look || { x: sin(this.t * 0.7) * 0.4 * (sin(this.t * 0.31) > 0.3 ? 1 : 0), y: 0 };
@@ -147,7 +147,7 @@ export class Critter {
         if ((this.earT -= dt) < 0) this.earT = 1.5 + this.t * 3.1 % 3; const fl = max(0, 0.18 - this.earT) * 5; if (this.B.earL) { this.B.earL.rotation.z += sin(fl * 9) * 0.25 * fl; }
         u.uWarn.value += ((S.warn || 0) - u.uWarn.value) * min(1, dt * 20); u.uFlash.value = S.flash || 0;
         u.uGlow.value = out ? 0.25 : 0.85 + 0.15 * sin(this.t * 5.3) + (S.act ? 0.8 : 0);
-        if (S.tint) u.uTint.value.setHex(S.tint); u.uTintK.value += ((S.tint ? 0.7 : 0) - u.uTintK.value) * min(1, dt * 6);
+        if (S.tint) u.uTint.value.setHex(S.tint); u.uTintK.value += ((S.tint ? 0.7 : 0) - u.uTintK.value) * min(1, dt * 6); u.uGrey.value += ((S.grey || 0) * 0.85 - u.uGrey.value) * min(1, dt * 1.6);
     }
     dispose() { this.root.parent?.remove(this.root); this.mat.dispose(); this.mesh.skeleton.dispose(); }
 }

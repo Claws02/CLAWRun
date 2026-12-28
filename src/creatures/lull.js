@@ -6,7 +6,7 @@ const back = Array.from({ length: 52 }, (_, i) => { const u = i / 51, z = 0.44 -
 export default {
     id: 'lull', name: 'The Lull', el: 'earth', temper: 'shy', plan: 'quad', guardian: true, scale: 2.7,
     says: 'A great grey sleeper in a coat of dandelion clocks. Everything it passes nods off.',
-    stats: { heart: 720, might: 0.72, hide: 1.25, pace: 4.2 }, r: 1.8,
+    stats: { heart: 720, might: 0.86, hide: 1.25, pace: 4.2 }, r: 1.8,
     strike: 'swipe', moves: ['rootsnare', 'cinderrain', 'bogwave', 'leafstorm'],
     fight: { mood: 'lull', tune: 'lull', wakes: 'Don\'t stand still.', rages: 'It breathes in another season.', els: ['earth', 'fire', 'water', 'air'], acts: [
         [['tailsweep', 6, 'near'], ['quakestomp', 6, ''], ['rootsnare', 6, ''], ['thistleshot', 4, 'far']],
