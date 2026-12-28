@@ -1,0 +1,104 @@
+// ============================================================
+// HUD — what you need to know while playing, and no more
+// ============================================================
+// Read from the world every frame; it changes nothing. Elements are made once and only touched when what they show has changed.
+// ============================================================
+import { icon, ICON } from './icons.js';
+import { MOVES } from '../data/moves.js';
+import { ELEMENTS, STATUS } from '../data/elements.js';
+import { TEMPERS } from '../data/tempers.js';
+import { FEEL, GROWTH } from '../data/feel.js';
+import { VALLEY } from '../data/valley.js';
+import { lessons } from '../sim/world.js';
+import { settings } from './settings.js';
+
+export const el = (tag, cls = '', html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; };      // `html` is only ever ours: names and icons from data/
+const set = (e, k, v) => { const c = e._c || (e._c = {}); if (c[k] === v) return; c[k] = v; if (k === 'text') e.textContent = v; else if (k === 'html') e.innerHTML = v; else if (k === 'hide') e.hidden = v; else if (k[0] === '.') e.classList.toggle(k.slice(1), v); else if (k.startsWith('--')) e.style.setProperty(k, v); else e.style[k] = v; };
+const say = document.getElementById('say'), speak = t => { say.textContent = t; };
+const pct = v => `scaleX(${Math.max(0, Math.min(1, v)).toFixed(3)})`;
+
+// What a new player is told, once each, when it is true.
+const HINTS = {
+    move: { i: 'thumb', b: 'Walk', touch: 'Put your left thumb down anywhere and push.', keys: 'W A S D. Hold Shift to go softly.' },
+    strike: { i: 'claw', b: 'Strike', touch: 'Tap with your right thumb, in rhythm. The third in a row hits hardest.', keys: 'Click or J, in rhythm. The third in a row hits hardest.' },
+    warn: { i: 'dodge', b: 'It warns before it strikes', touch: 'Get out of the shape on the ground: flick your left thumb, at the last moment if you dare.', keys: 'Get out of the shape on the ground with Space, at the last moment if you dare.' },
+    swipe: { i: 'swipe', b: 'Your four moves', touch: 'Swipe your right thumb up, right, down or left. They cost breath, and breath comes back.', keys: 'The arrow keys. They cost breath, and breath comes back.' },
+    win: { i: 'heart', b: 'It\'s beaten', touch: 'Leave it be, or go up to it and win it over.', keys: 'Leave it be, or go up to it and win it over with E.' },
+    friend: { i: 'cry', b: 'You have a friend', touch: 'Fight side by side to fill the call. Then everyone goes at once.', keys: 'Fight side by side to fill the call, then press Q. Everyone goes at once.' },
+    goal: { i: 'way', b: 'Something sleeps in the north', touch: 'Grow, find friends, learn their moves. When you\'re about level 9, go and wake it.', keys: 'Grow, find friends, learn their moves. When you\'re about level 9, go and wake it.' },
+};
+export class Hud {
+    constructor(root, faces, on) {
+        this.root = root; this.faces = faces; this.on = on; this.seen = {}; this.placeT = 0; this.hintT = 0; root.innerHTML = '';
+        const q = (cls, html, tag = 'div') => { const e = el(tag, cls, html); root.append(e); return e; };
+        this.edge = q('hurtedge'); this.foes = Array.from({ length: 6 }, () => { const e = q('foe', '<span></span><div class="bar"><b></b><i></i></div><div class="st"></div>'); e.hidden = true; return { e, name: e.children[0], bar: e.children[1].children[1], late: e.children[1].children[0], st: e.children[2] }; });
+        this.nums = Array.from({ length: 18 }, () => { const e = q('num', '<span></span>'); e.hidden = true; return { e, s: e.firstChild, t: 0 }; }); this.numAt = 0;
+        this.way = q('way', icon('way')); this.stick = q('stick', '<i></i>'); this.knob = this.stick.firstChild;
+        const you = q('you', '<div class="face"><img alt=""><span class="lv"></span></div><div class="bars"><div class="bar" role="img" aria-label="Health"><b></b><i></i></div><div class="bar br" role="img" aria-label="Breath"><i></i></div><div class="bar xp" role="img" aria-label="Growth"><i></i></div></div>'); this.face = you.querySelector('img'); this.lv = you.querySelector('.lv'); [this.hpLate, this.hp, this.br, this.xp] = you.querySelectorAll('.bar b, .bar i');
+        this.pals = q('pals'); this.palE = [0, 1].map(() => { const e = el('div', 'pal', '<img alt="">'); e.hidden = true; this.pals.append(e); return e; });
+        this.menu = q('menu', icon('menu', 'Menu'), 'button'); this.menu.addEventListener('click', () => on.pause());
+        this.pad = q('pad'); this.petals = [0, 1, 2, 3].map(s => { const e = el('div', 'petal'); e.dataset.s = s; e.innerHTML = `<span class="fill"></span><span class="ic"></span><span class="key">${'↑→↓←'[s]}</span>`; this.pad.append(e); return { e, fill: e.children[0], ic: e.children[1] }; }); this.hitE = el('div', 'hitmark', icon('claw')); this.pad.append(this.hitE);
+        const side = q('side'); this.cry = el('button', 'round cry', icon('cry', 'Pack call') + '<span class="key" style="right:0;bottom:0">Q</span>'); this.dodge = el('button', 'round', icon('dodge', 'Dodge') + '<span class="key" style="right:-8px;bottom:0">Space</span>'); side.append(this.cry, this.dodge); this.cry.addEventListener('pointerdown', () => on.cry()); this.dodge.addEventListener('pointerdown', () => on.dodge());
+        const top = q('top'); this.trial = el('div', 'trial'); this.note = el('div', 'note'); this.place = el('div', 'placename'); top.append(this.trial, this.note, this.place); this.note.hidden = this.trial.hidden = true;
+        this.win = q('win'); this.winB = el('button', '', ''); this.win.append(this.winB); this.win.hidden = true; const dn = e => { e.preventDefault(); set(this.winB, '.held', true); on.win(true); }, up = () => { set(this.winB, '.held', false); on.win(false); }; this.winB.addEventListener('pointerdown', dn); for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) this.winB.addEventListener(k, up);
+    }
+    /** The slot whose petal is under a point, or -1. */
+    petalAt(x, y) { return this.petals.findIndex(p => { const r = p.e.getBoundingClientRect(); return Math.hypot(x - r.left - r.width / 2, y - r.top - r.height / 2) < r.width * 0.52; }); }
+    pressed(slot) { const e = slot < 0 ? this.hitE : this.petals[slot].e; e.classList.add('hit'); clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove('hit'), 110); }
+    hint(id) { const S = this.world.save.seen; if (S[id] || this.hintNow || this.world.peaceful) return; const H = HINTS[id]; this.hintNow = id; this.hintT = 9; S[id] = 1; this.note.innerHTML = `${icon(H.i)}<div><b>${H.b}</b>${this.touch ? H.touch : H.keys}</div>`; this.note.hidden = false; speak(`${H.b}. ${this.touch ? H.touch : H.keys}`); }
+    /** One line for a while: what just happened. */
+    tell(head, text = '', i = 'star', secs = 4) { this.hintNow = 'tell'; this.hintT = secs; this.note.innerHTML = icon(i); const d = el('div'), b = el('b'); b.textContent = head; d.append(b, text); this.note.append(d); this.note.hidden = false; speak(`${head}. ${text}`); }
+    number(p, text, cls) { const n = this.nums[this.numAt = (this.numAt + 1) % this.nums.length]; n.p = p; n.t = 0.85; n.e.hidden = true; n.e.className = `num ${cls}`; n.s.textContent = text; n.s.style.animation = 'none'; void n.s.offsetWidth; n.s.style.animation = ''; n.dx = (Math.random() - 0.5) * 34; }
+    enter(world) { this.world = world; this.hintNow = null; this.note.hidden = true; this.hurt = 0; this.moved = 0; this.root.hidden = false; }
+
+    on_(e, stage) {
+        const W = this.world, b = e.who, S = W.save.seen;
+        switch (e.type) {
+        case 'hurt': { if (e.soft && !b.you) break; const big = b.kind.guardian, at = stage.at(b, big ? 0.9 : 1.15); this.number(at, String(Math.max(1, Math.round(e.amount))), b.you ? 'you_' : e.combo || e.edge ? 'good' : e.weak ? 'weak' : ''); if (e.combo) this.number({ ...at, y: at.y + 0.6 }, e.combo.says, 'good'); if (b.you) this.hurt = Math.min(0.8, this.hurt + 0.25 + e.amount / b.max * 1.5); break; }
+        case 'mend': if (b.you || b.side === 'pack') this.number(stage.at(b, 1.1), '+' + Math.round(e.amount), 'heal'); break;
+        case 'slip': if (b.you) { this.number(stage.at(b, 1.3), 'Slipped it!', 'good'); S.warn = 1; } break;
+        case 'broken': this.number(stage.at(b, 1.3), 'Stopped it', 'good'); break;
+        case 'place': set(this.place, 'text', e.place.name); this.placeT = 3; break;
+        case 'tell': if (!b.tame && e.act.target?.you) this.hint('warn'); break;
+        case 'beaten': this.hint('win'); break;
+        case 'grew': if (e.you) this.tell(`Level ${e.level}`, 'You\'ve grown. Stronger, tougher, a little bigger.'); break;
+        case 'teaches': this.tell(`${b.kind.name} can teach you a move`, 'Open your pack when it\'s quiet.', 'heart', 6); break;
+        case 'cryready': if (!S.friend2) { S.friend2 = 1; this.tell('The pack is ready', this.touch ? 'Press the call.' : 'Press Q.', 'cry'); } break;
+        case 'trialend': this.tell(e.won ? `${b.kind.name} is with you` : TEMPERS[b.kind.temper].lost, e.won ? (e.room ? TEMPERS[b.kind.temper].done : 'It will wait at your den. Two can run with you at a time.') : e.why === 'left' ? '' : e.why === TEMPERS[b.kind.temper].early ? e.why : 'It went home. You can always try again.', e.won ? 'heart' : 'way', 5); if (!e.won) { this.note.querySelector('b').textContent = e.why === 'left' ? 'You let it go' : e.why; } this.afterFriend = e.won; break;
+        case 'wakes': this.tell('Old Snarl wakes', 'Watch the roots.', 'earth', 4); break; case 'rages': this.tell('It pulls the ground up', 'Lead it into the standing stones.', 'earth', 4); break;
+        case 'season': this.hintNow = null; this.note.hidden = true; break;
+        case 'frienddown': this.tell(`${b.kind.name} is winded`, 'It will get up in a moment.', 'heart', 3); break; case 'home': this.tell('You wake in the den', 'Nothing is lost.', 'heart', 4); break;
+        }
+    }
+    update(dt, stage, input) {
+        const W = this.world, Y = W.you, T = W.trial, S = W.save.seen; this.touch = input.touch; set(this.root, '.keys', !input.touch); set(this.root, '.left', settings.leftHand);
+        const h = Math.max(0, Y.hp / Y.max); set(this.hp, 'transform', pct(h)); set(this.hpLate, 'transform', pct(h)); set(this.br, 'transform', pct(Y.breath / 100)); set(this.xp, 'transform', pct((W.save.you.xp || 0) / GROWTH.next(Y.level))); set(this.lv, 'text', String(Y.level)); if (this.face._src !== this.faces[Y.kind.id]) this.face.src = this.face._src = this.faces[Y.kind.id];
+        const P = W.pack; this.palE.forEach((e, i) => { const f = P[i]; set(e, 'hide', !f); if (!f) return; const img = e.firstChild; if (img._k !== f.kind.id) { img._k = f.kind.id; img.src = this.faces[f.kind.id]; img.alt = f.kind.name; } set(e, '--hp', (f.hp / f.max).toFixed(2)); set(e, '.down', !f.up); const r = W.save.pack.find(p => p.uid === f.uid); set(e, '.can', !!r && lessons(W.save, r).length > 0); });
+        this.petals.forEach((p, s) => { const id = Y.moves[s], m = MOVES[id]; if (p.id !== id) { p.id = id; p.ic.innerHTML = `<svg class="i" viewBox="0 0 24 24" role="img" aria-label="${m.name}"><path d="${m.icon}"/></svg>`; p.e.style.setProperty('--c', ELEMENTS[m.el].css); } set(p.fill, 'transform', `scaleY(${Math.min(1, Y.breath / m.breath).toFixed(2)})`); set(p.e, '.short', Y.breath < m.breath); });
+        set(this.pad, 'hide', !!T); set(this.dodge, 'hide', !!T && T.how !== 'playful'); const cr = (W.save.cry || 0) / FEEL.cry.full; set(this.cry, 'hide', !P.length || !!T); set(this.cry, '--k', cr.toFixed(2)); set(this.cry, '.full', cr >= 1);
+        // The stick: where your thumb is, or where it could go.
+        const s = input.stick; set(this.stick, 'hide', !input.touch); if (input.touch) { const L = settings.leftHand ? innerWidth - 104 : 104; set(this.stick, '.rest', !s); set(this.stick, 'transform', s ? `translate(${s.x0}px,${s.y0}px)` : `translate(${L}px,${innerHeight - 112}px)`); set(this.knob, 'transform', s ? `translate(${(input.x * 46).toFixed(0)}px,${(-input.y * 46).toFixed(0)}px)` : 'none'); }
+        // Who you are up against.
+        const near = W.bodies.filter(b => !b.tame && b.state !== 'gone' && !b.asleep && (W.foesNow?.includes(b) || (b.state === 'winded' && Y.dist(b) < 12) || (b.up && Y.dist(b) < 9))).slice(0, 6);
+        this.foes.forEach((f, i) => { const b = near[i], big = b?.kind.guardian, p = b && !T && (big ? { x: innerWidth / 2, y: innerHeight > innerWidth && innerWidth <= 560 ? 132 : 2 } : stage.screen(stage.at(b, 1.35))); set(f.e, 'hide', !p); if (!p) return; if (f.who !== b) { f.who = b; f.name.innerHTML = `<em style="--c:${ELEMENTS[b.kind.el].css}">${icon(b.kind.el, ELEMENTS[b.kind.el].name)}</em>`; f.name.append(big ? b.kind.name : `${b.kind.name} ${b.level}`); set(f.e, '.boss', !!big); }
+            const x = Math.max(60, Math.min(innerWidth - 60, p.x)); f.e.style.transform = `translate(${x.toFixed(1)}px,${big ? `calc(var(--t) + ${p.y}px)` : `${(p.y - 30).toFixed(1)}px`})`; const k = Math.max(0, b.hp / b.max); set(f.bar, 'transform', pct(k)); set(f.late, 'transform', pct(k)); set(f.st, 'html', b.state === 'winded' ? '<span style="--c:#f1e3c6">Winded</span>' : Object.keys(STATUS).filter(q => b.status[q] > 0).map(q => `<span style="--c:${STATUS[q].css}">${STATUS[q].name}</span>`).join('')); });
+        for (const n of this.nums) { if (n.t <= 0) continue; n.t -= dt; if (n.t <= 0) { n.e.hidden = true; continue; } const p = stage.screen(n.p); n.e.hidden = !p; if (p) n.e.style.transform = `translate(${(p.x + n.dx).toFixed(1)}px,${p.y.toFixed(1)}px)`; }
+        this.hurt = Math.max(0, this.hurt - dt * 1.6); const low = h < 0.28 && Y.up ? 0.3 + (settings.calm ? 0 : 0.12 * Math.sin(W.t * 4)) : 0; set(this.edge, 'opacity', Math.max(this.hurt, low).toFixed(2));
+        // Won over, or could be.
+        const N = T ? null : W.near; const showWin = !!N || (T && T.how === 'proud'); set(this.win, 'hide', !showWin); set(this.win, '.low', !!T); if (showWin) { const o = N || T.of, K = TEMPERS[o.kind.temper], key = this.touch ? '' : 'E'; set(this.winB, 'html', T ? (T.pose === 'bow' ? 'Let go!' : `Hold${key ? ' ' + key : ''}`) : `Win over ${o.kind.name}${key ? ` (${key})` : ''}<small>${K.name}: ${K.how.toLowerCase()}</small>`); }
+        set(this.note, 'display', T ? 'none' : ''); this.trialBox(T); set(this.trial, 'hide', !T); set(this.trial, '.brief', !!T && T.t > 5); set(this.root, '.boss', !!W.foesNow?.some(b => b.kind.guardian) && !T);
+        // Old Snarl's way, once you are up to it.
+        const G = W.guardian; let way = false; if (G && G.asleep && Y.level >= G.level - 2 && !W.fighting && !T) { const d = Math.hypot(G.x - Y.x, G.z - Y.z), p = stage.screen({ x: G.x, y: 3, z: G.z }), cx = innerWidth / 2, cy = innerHeight / 2; if (d > 22) { way = true; const yaw = stage.cam.yaw, a = Math.atan2(G.x - Y.x, G.z - Y.z), rel = Math.atan2(Math.sin(yaw - a), Math.cos(yaw - a)); const X = cx + Math.sin(rel) * cx * 0.62, y = cy - Math.cos(rel) * cy * 0.52; void p; this.way.style.transform = `translate(${X.toFixed(0)}px,${y.toFixed(0)}px) rotate(${rel.toFixed(2)}rad)`; } } set(this.way, 'hide', !way);
+        this.placeT -= dt; set(this.place, '.on', this.placeT > 0 && !T && !this.hintNow); if (this.hintNow && (this.hintT -= dt) < 0) { this.hintNow = null; this.note.hidden = true; }
+        // First steps.
+        this.moved += (Y.speed || 0) * dt; if (this.hintNow === 'move' && this.moved > 9) this.hintT = Math.min(this.hintT, 0.4); if (!S.move) this.hint('move'); else if (!this.hintNow && !T) { const f = W.bodies.find(b => !b.tame && b.up && b.dist(Y) < 8.5 && !b.asleep); if (!S.strike && f) this.hint('strike'); else if (W.fighting && !S.swipe && S.warn && S.strike) this.hint('swipe'); else if (this.afterFriend) { this.afterFriend = false; this.hint('friend'); } else if (!S.goal && S.friend && !W.fighting && Y.calmT > 6) this.hint('goal'); }
+    }
+    trialBox(T) {
+        if (!T) { this.tr = null; return; }
+        if (this.tr !== T) { this.tr = T; const K = T.T; this.trial.innerHTML = `<h3>${icon(K.icon)} ${K.how}</h3><p>${K.teach}</p><div class="row"></div><div class="beatword"></div>`; const row = this.trial.querySelector('.row'); row.innerHTML = T.how === 'shy' ? '<span>With you</span><div class="meter"><i></i></div><span>Afraid</span><div class="meter fear"><i></i></div>' : T.how === 'playful' ? '<span>Tagged</span><div class="meter"><i></i></div><span>Bored</span><div class="meter fear"><i></i></div>' : '<span>Trust</span><div class="meter"><i></i></div>'; this.trM = this.trial.querySelectorAll('.meter i'); this.trW = this.trial.querySelector('.beatword'); speak(`${K.how}. ${K.teach}`); }
+        set(this.trM[0], 'transform', pct(T.k)); if (this.trM[1]) set(this.trM[1], 'transform', pct(T.how === 'shy' ? T.fear : 1 - T.left / T.T.secs));
+        const w = T.how === 'proud' ? (!T.held ? (this.touch ? 'Hold the button' : 'Hold E') : T.pose === 'bluff' ? 'Hold!' : T.pose === 'bow' ? 'Let go!' : '') : T.how === 'shy' ? (T.pose === 'halt' ? 'Stand still' : T.fear > 0.45 ? 'Slower' : 'Walk away softly') : T.pose === 'run' ? 'Catch it' : `${T.tags} of ${T.T.tags}`;
+        set(this.trW, 'text', w); set(this.trW, '.stop', w === 'Hold!' || w === 'Stand still' || w === 'Slower'); set(this.trW, '.yes', w === 'Let go!');
+    }
+}
+void ICON; void VALLEY;

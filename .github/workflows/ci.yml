@@ -1,0 +1,42 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  rules:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Every file parses
+        run: bash qa/parsecheck.sh src
+      - name: Every creature and move is whole
+        run: node tools/check-data.mjs
+      - name: The rules hold
+        run: node qa/unit.mjs
+      - name: The fights are fair
+        run: node qa/balance.mjs 10
+  # The game itself, in a browser, at four sizes (qa/play.mjs). The pictures are kept with the run.
+  play:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: { size: [phone, wide, tablet, computer], part: [a, b] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-save playwright@1.56 && npx playwright install --with-deps --only-shell chromium
+      - run: node qa/play.mjs ${{ matrix.size }} ${{ matrix.part }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'shots-${{ matrix.size }}-${{ matrix.part }}', path: qa/shots/ }
