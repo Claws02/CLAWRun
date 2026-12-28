@@ -65,7 +65,9 @@ export class Stage {
 
     draw(dt, real, { foe = null, scene = null } = {}) {
         const W = this.world, Y = W.you, T = W.trial; this.camera.getWorldPosition(_eye);
+        for (const b of W.bodies) this.of(b);      // whoever has come since: friends called back, creatures come home
         for (const [b, c] of this.critters) {
+            { const n = b.you || scene ? 1 : Math.min(1, Math.max(0, (Math.hypot(c.root.position.x - _eye.x, c.root.position.y + 0.4 * b.size - _eye.y, c.root.position.z - _eye.z) - 1.3 * b.size - b.r) / 1.1)); c.u.uFade.value = n; }
             const d = Math.hypot(b.x - _eye.x, b.z - _eye.z), show = d < R.viewFar() + 3; c.root.visible = show; if (!show) continue; c.skip = (c.skip || 0) + 1; const far = d > 34, every = d > 55 ? 3 : far ? 2 : 1; c.owed = (c.owed || 0) + dt; if (c.skip % every && c.placed) continue; const q = c.owed; c.owed = 0;
             const g = height(b.x, b.z), wet = water(b.x, b.z), sink = b.kind.flies ? 0 : b.kind.swims ? Math.min(0.42 * b.size, wet * 0.75) - Math.max(0, wet - 0.55 * b.size) : Math.min(0.1, wet * 0.2); c.scale += (b.size - c.scale) * Math.min(1, q * 4); c.root.position.set(b.x, g - sink + (wet > 1 && !b.kind.swims && !b.kind.flies ? wet - 1 : 0), b.z); c.root.rotation.y = b.face; c.root.scale.setScalar(c.scale); c.placed = true;
             // Lean with the land.

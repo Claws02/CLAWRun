@@ -1,7 +1,7 @@
 // The light of each season (engine/Renderer.js): sky, sun, fog, and what the wood is coloured. Colours as a picker shows them.
 export const MOODS = {
     day:    { skyHigh: 0x4a8ec2, skyLow: 0xd8e6d4, fogNear: 30, fogFar: 105, sun: 0xffe9bd, sunI: 2.2, hemiSky: 0xcfe2ee, hemiGround: 0x7d7a4e, hemiI: 0.92, exposure: 1.02, cloud: 0.55, dir: [20, 22, 12] },
-    spring: { skyHigh: 0x3f86bd, skyLow: 0xe6e6c4, fogNear: 26, fogFar: 108, sun: 0xffe4bc, sunI: 1.95, hemiSky: 0xc6e0ea, hemiGround: 0x7c7c48, hemiI: 0.86, exposure: 0.95, cloud: 0.55, dir: [22, 15, 14] },
+    spring: { skyHigh: 0x3f86bd, skyLow: 0xd2dfcf, fogNear: 26, fogFar: 108, sun: 0xffe4bc, sunI: 1.95, hemiSky: 0xc6e0ea, hemiGround: 0x7c7c48, hemiI: 0.86, exposure: 0.95, cloud: 0.55, dir: [22, 15, 14] },
     summer: { skyHigh: 0x2f7cc4, skyLow: 0xf0ddb0, fogNear: 30, fogFar: 115, sun: 0xffd890, sunI: 2.1, hemiSky: 0xd2e2ea, hemiGround: 0x8a7440, hemiI: 0.86, exposure: 0.95, cloud: 0.4, dir: [18, 20, -14] },
     autumn: { skyHigh: 0x5b7396, skyLow: 0xf0c08c, fogNear: 22, fogFar: 96, sun: 0xffb878, sunI: 2.0, hemiSky: 0xd8cfd2, hemiGround: 0x7e5636, hemiI: 0.86, exposure: 1.04, cloud: 0.65, dir: [-22, 12, 14] },
     frost:  { skyHigh: 0x6f94bd, skyLow: 0xe4e4ea, fogNear: 18, fogFar: 88, sun: 0xffe6d2, sunI: 1.9, hemiSky: 0xd6e2f4, hemiGround: 0x8c909c, hemiI: 1.05, exposure: 0.98, cloud: 0.8, dir: [-20, 13, -12] },

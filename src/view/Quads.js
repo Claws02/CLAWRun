@@ -157,3 +157,14 @@ export const decalMat = () => new THREE.ShaderMaterial({
     polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8,
 });
 
+
+/** Marks too big to lie flat: draped over the land. `put` works out the shape once; after that the graphics chip fades it. */
+export class Drapes {
+    constructor(scene, n, height) {
+        this.height = height; this.i = 0; const N = this.N = 14, like = decalMat();
+        this.pool = Array.from({ length: n }, () => { const g = new THREE.PlaneGeometry(2, 2, N, N), u = { uTime: { value: 0 }, uAge: { value: 2 }, uKind: { value: 0 }, uSeed: { value: 0 } }, uv = Float32Array.from({ length: g.attributes.position.count * 2 }, (_, i) => g.attributes.position.array[(i >> 1) * 3 + i % 2]); g.setAttribute('aP', new THREE.BufferAttribute(uv, 2));
+            const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, fragmentShader: like.fragmentShader, vertexShader: 'attribute vec2 aP; uniform float uAge, uKind, uSeed; varying vec2 vUv; varying float vAge, vKind, vSeed; void main() { vUv = aP * 0.5; vAge = uAge; vKind = uKind; vSeed = uSeed; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }' })); m.frustumCulled = false; m.visible = false; m.renderOrder = 3; scene.add(m); return { m, u, uv, born: 0, life: 0 }; });
+    }
+    put(x, z, born, life, size, kind) { const q = this.pool[this.i = (this.i + 1) % this.pool.length], P = q.m.geometry.attributes.position, a = Math.random() * 6.28, c = Math.cos(a) * size / 2, s = Math.sin(a) * size / 2; for (let i = 0; i < P.count; i++) { const u = q.uv[i * 2], v = q.uv[i * 2 + 1], X = x + u * c + v * s, Z = z - u * s + v * c; P.setXYZ(i, X, this.height(X, Z) + 0.045, Z); } P.needsUpdate = true; q.born = born; q.life = life; q.u.uKind.value = kind; q.u.uSeed.value = a; }
+    tick(t) { for (const q of this.pool) { const k = (t - q.born) / (q.life || 1); q.m.visible = q.life > 0 && k < 1; q.u.uAge.value = k; q.u.uTime.value = t; } }
+}

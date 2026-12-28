@@ -57,7 +57,7 @@ function tuft() {
 }
 // A fern: seven fronds arching out, each with its leaflets.
 function fern() {
-    const pos = [], col = []; for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + seeded(i) * 0.5, L = 0.85 + seeded(i + 5) * 0.3, H = 0.75 + seeded(i + 9) * 0.25, at = t => [Math.cos(a) * L * t, H * Math.sin(t * 1.9) * 0.95, Math.sin(a) * L * t]; for (let q = 1; q < 9; q++) { const t = q / 9, [x, y, z] = at(t), [x2, y2, z2] = at(t + 0.1), w = 0.27 * Math.sin(Math.min(1, t * 1.15 + 0.12) * Math.PI) + 0.015; for (const s of [-1, 1]) { pos.push(x, y, z, x2, y2, z2, x + Math.cos(a) * 0.09 - Math.sin(a) * w * s, y - 0.05, z + Math.sin(a) * 0.09 + Math.cos(a) * w * s); const k = 0.55 + t * 0.4; col.push(k * 0.8, k * 0.8, k * 0.7, k, k, k * 0.85, k * 1.25, k * 1.25, k); } } } return geo(pos, col);
+    const pos = [], col = []; for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + seeded(i) * 0.5, L = 0.85 + seeded(i + 5) * 0.3, H = 0.75 + seeded(i + 9) * 0.25, at = t => [Math.cos(a) * L * t, H * Math.sin(t * 1.9) * 0.95, Math.sin(a) * L * t]; for (let q = 1; q < 13; q++) { const t = q / 13, [x, y, z] = at(t), [x2, y2, z2] = at(t + 0.055), w = 0.27 * Math.sin(Math.min(1, t * 1.15 + 0.12) * Math.PI) + 0.015; for (const s of [-1, 1]) { pos.push(x, y, z, x2, y2, z2, x + Math.cos(a) * 0.09 - Math.sin(a) * w * s, y - 0.05, z + Math.sin(a) * 0.09 + Math.cos(a) * w * s); const k = 0.55 + t * 0.4; col.push(k * 0.8, k * 0.8, k * 0.7, k, k, k * 0.85, k * 1.25, k * 1.25, k); } } } return geo(pos, col);
 }
 // A few flowers on thin stems: five petals and a dark eye. The petals take the colour; stems stay dim.
 function flower() {

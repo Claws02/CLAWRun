@@ -5,7 +5,7 @@
 // ============================================================
 import { THREE } from '../engine/lib.js';
 import { Particles } from './Particles.js';
-import { Quads, flareMat, ringMat, decalMat, MARK } from './Quads.js';
+import { Quads, Drapes, flareMat, ringMat, decalMat, MARK } from './Quads.js';
 import * as Lights from '../engine/Lights.js';
 import { lens } from '../engine/Post.js';
 import { bodyMaterial, seeded } from '../engine/Kit.js';
@@ -61,7 +61,7 @@ export class Fx {
     constructor(scene) {
         this.scene = scene; this.t = 0; const P = this.P = new Particles(scene, { additive: 900, alpha: 1300 }); this.pool = {}; for (const [k, n] of Object.entries({ flame: 260, ember: 200, spark: 160, mote: 200 })) this.pool[k] = P.pool(n, k); for (const [k, n] of Object.entries({ dust: 300, chip: 160, drop: 320, mist: 180, streak: 160, smoke: 100 })) this.pool[k] = P.pool(n, k);
         this.pool.petal = P.pool(70, { kind: 'chip', add: false, g: -0.35, drag: 0.5, turb: 0.9, c0: 0xffffff, a0: 0.95, c1: 0xffffff, a1: 0, spin: 2.5 });
-        this.flares = new Quads(scene, 40, flareMat()); this.rings = new Quads(scene, 24, ringMat()); this.marks = new Quads(scene, 46, decalMat());
+        this.flares = new Quads(scene, 40, flareMat()); this.rings = new Quads(scene, 24, ringMat()); this.marks = new Quads(scene, 40, decalMat()); this.drapes = new Drapes(scene, 7, height);
         this.warn = Array.from({ length: 9 }, () => new Warning(scene)); this.roots = new Rise(scene, rootGeo(), 90); this.rocks = new Rise(scene, rockGeo(), 90);
         this.stones = new THREE.InstancedMesh(rockGeo(), bodyMaterial(), 12); this.stones.frustumCulled = false; this.stones.castShadow = true; scene.add(this.stones); this.mud = Array.from({ length: 4 }, () => { const m = new Warning(scene); return m; });
         this.airCol = 0xffffff; this.o = new THREE.Object3D();
@@ -70,7 +70,7 @@ export class Fx {
     puff(pool, n, f) { n = Math.ceil(n * this.k); for (let i = 0; i < n; i++) this.pool[pool].spawn(f(i / n, i)); }
     flare(p, col, s, life = 0.3) { if (settings.calm) { s *= 0.5; } this.flares.put(p, this.t, life, s, 0, _c.set(col)); }
     ring(p, col, r, life = 0.5) { this.rings.put(p, this.t, life, r, 0, _c.set(col)); }
-    mark(x, z, kind, s, life = 9) { if (this.k < 0.7) return; const e = 0.5, n = _v.set(height(x - e, z) - height(x + e, z), 2 * e, height(x, z - e) - height(x, z + e)).normalize(); this.marks.put({ x, y: height(x, z), z }, this.t, life, s, MARK[kind], _c.set(0xffffff), [n.x, n.y, n.z, Math.random() * 6.28]); }
+    mark(x, z, kind, s, life = 9) { if (this.k < 0.7) return; if (s > 2.4) return this.drapes.put(x, z, this.t, life, s, MARK[kind]); const e = 0.5, n = _v.set(height(x - e, z) - height(x + e, z), 2 * e, height(x, z - e) - height(x, z + e)).normalize(); this.marks.put({ x, y: height(x, z), z }, this.t, life, s, MARK[kind], _c.set(0xffffff), [n.x, n.y, n.z, Math.random() * 6.28]); }
     dust(x, y, z, n = 8, s = 1, col) { this.puff('dust', n, () => ({ x: x + R(0.3 * s), y: y + 0.1, z: z + R(0.3 * s), vx: R(2 * s), vy: R(0.4, 1.8), vz: R(2 * s), max: R(0.5, 1), s0: 0.25 * s, s1: 0.9 * s, ...(col ? { c0: col, c1: col } : {}) })); }
 
     // ---- a blow lands ----------------------------------------------------------------------------------------------------
@@ -125,6 +125,6 @@ export class Fx {
             const wet = water(b.x, b.z); if (wet > 0.12 && b.speed > 1 && !b.kind.flies) { b._rip = (b._rip || 0) - dt * b.speed; if (b._rip < 0) { b._rip = 1.5; ripples.add(b.x, b.z, 0.8); this.puff('drop', 3, () => ({ x: b.x + R(0.3), y: -0.5, z: b.z + R(0.3), vx: b.vx * 0.3 + R(1), vy: R(1, 2.4), vz: b.vz * 0.3 + R(1), max: 0.4, s0: 0.1, s1: 0.04 })); } } else if (b.speed > 5 && b.up && !b.kind.flies && Math.random() < 0.14) this.dust(b.x, y, b.z, 1, 0.6); }
         // What drifts on the air: petals, pollen, embers, leaves or snow, by season.
         if (!settings.calm && this.you && Math.random() < 0.22 * this.k) { const y = this.you; this.pool.petal.spawn({ x: y.x + R(13), y: height(y.x, y.z) + R(2, 6), z: y.z + R(13), vx: 0.7, vy: -0.25, vz: 0.4, max: R(4, 7), s0: 0.11, s1: 0.09, c0: this.airCol, c1: this.airCol }); if (Math.random() < 0.5) this.pool.mote.spawn({ x: y.x + R(11), y: height(y.x, y.z) + R(0.3, 2.4), z: y.z + R(11), vx: R(0.2), vy: 0.1, vz: R(0.2), max: R(2, 4), s0: 0.05, s1: 0.04, c0: 0xffe9a8 }); }
-        this.roots.update(dt); this.rocks.update(dt); for (const q of [this.flares, this.rings, this.marks]) { q.mat.uniforms.uTime.value = T; q.tick(T); } this.flares.mat.uniforms.uK.value = this.k; this.P.update(dt, innerHeight * quality.pixelRatio); void still; void MOVES; void UP;
+        this.roots.update(dt); this.rocks.update(dt); for (const q of [this.flares, this.rings, this.marks]) { q.mat.uniforms.uTime.value = T; q.tick(T); } this.drapes.tick(T); this.flares.mat.uniforms.uK.value = this.k; this.P.update(dt, innerHeight * quality.pixelRatio); void still; void MOVES; void UP;
     }
 }
