@@ -9,7 +9,7 @@ Last audit: 2026-12-28, `game_audit.py`: 0 FAIL / 0 WARN / 3 ACCEPTED
 - Target: 60 fps on iPhone 15 with Old Snarl awake and two friends
 - Pixel ratio cap: 2; phones start at 1.5 and drop toward 0.85 when frames run long (`src/engine/Pace.js`)
 - Draw calls < 220, triangles < 1.3 million in the guardian fight (checked in `qa/play.mjs`)
-- Payload: about 1.2 MB before compression, no picture or sound files
+- Payload: about 1.5 MB before compression, no picture or sound files
 - Particles: 2,200 at most, pooled
 
 ## Theme

@@ -72,7 +72,8 @@ let watched = null, lost = false, failed = false;
 
 // ---- when things go wrong ----------------------------------------------------------------------------------------------------------
 function fail(e) { console.error(e); window.__errors.push(String(e?.stack || e)); if (failed) return; failed = true; try { keep(); } catch (x) { /* nothing to keep */ } set('oops'); world = null; screens.oops('Your world is kept. Starting again should put it right.', () => location.reload()); }
-window.__errors = []; addEventListener('error', e => { if (e.message) fail(e.error || e.message); }); addEventListener('unhandledrejection', e => fail(e.reason));
+window.__errors = []; const ours = e => /\/src\/[\w/]+\.js/.test(String(e?.stack || ''));      // a page around the game (an app, a host) can have troubles of its own
+addEventListener('error', e => { if (ours(e.error)) fail(e.error); }); addEventListener('unhandledrejection', e => { if (ours(e.reason)) fail(e.reason); });
 canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; if (state === 'play') pause(); }); canvas.addEventListener('webglcontextrestored', () => { lost = false; last = 0; });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (state === 'play') pause(); else keep(); } last = 0; }); addEventListener('pagehide', () => { if (state === 'play') pause(); else keep(); }); addEventListener('blur', () => { if (state === 'play' && !Q.has('qa')) pause(); });
 

@@ -15,6 +15,7 @@ import { ELEMENTS, STATUS } from '../data/elements.js';
 import { GROWTH_COLOURS } from '../data/moods.js';
 import { VALLEY } from '../data/valley.js';
 import { LIST } from '../creatures/index.js';
+import { settings } from '../ui/settings.js';
 
 const TINT = { soaked: 0x9fc8e8, burning: 0xffa060, rooted: 0xc8a878 }, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 export class Stage {
@@ -75,7 +76,7 @@ export class Stage {
             const st = b.status, on = st.rooted > 0 ? 'rooted' : st.burning > 0 ? 'burning' : st.soaked > 0 ? 'soaked' : null, a = b.act, tr = T && T.of === b, look = b.foe && b.up ? wrap(Math.atan2(b.foe.x - b.x, b.foe.z - b.z) - b.face) : tr ? 0 : null;
             const state = b.asleep ? 'winded' : tr ? (T.how === 'proud' && T.pose === 'bow' ? 'bow' : 'idle') : b.state === 'winded' && b.kind.guardian ? 'bow' : b.you && T?.how === 'proud' && T.pose === 'bow' && !W.input.hold ? 'bow' : b.state === 'winded' ? 'winded' : st.dazed > 0 ? 'hurt' : b.state;
             c.u.uWarnCol.value.setHex(a?.m?.el ? ELEMENTS[a.m.el].col : 0xff9a4a);
-            c.animate(q, { speed: a && a.phase === 'go' && (a.kind === 'lunge' || a.kind === 'dodge') ? 0 : b.speed || 0, turn: b.turn, state, act: tr && T.pose === 'bluff' ? { kind: 'lunge', phase: 'go', k: 0.5 } : a, warn: a?.phase === 'tell' && !b.tame ? 0.35 + 0.65 * a.k : b.edge > 0 ? 0.25 : 0, flash: b.flash, mood: b.brain.mode === 'fight' || (tr && T.how === 'proud') ? 1 : 0, tint: on && TINT[on], look: look === null ? null : { x: Math.sin(look), y: 0 }, hop: b.y / c.scale, happy: b.happy > 0 });
+            c.animate(q, { speed: a && a.phase === 'go' && (a.kind === 'lunge' || a.kind === 'dodge') ? 0 : b.speed || 0, turn: b.turn, state, act: tr && T.pose === 'bluff' ? { kind: 'lunge', phase: 'go', k: 0.5 } : a, warn: a?.phase === 'tell' && !b.tame ? 0.35 + 0.65 * a.k : b.edge > 0 ? 0.25 : 0, flash: b.flash * (settings.calm ? 0.25 : b.kind.guardian ? 0.3 : 0.7), mood: b.brain.mode === 'fight' || (tr && T.how === 'proud') ? 1 : 0, tint: on && TINT[on], look: look === null ? null : { x: Math.sin(look), y: 0 }, hop: b.y / c.scale, happy: b.happy > 0 });
         }
         this.fx.draw(dt, W); this.cam.follow(real, Y, foe, { trial: T, scene }); const p = _v.set(Y.x, height(Y.x, Y.z), Y.z);
         Lights.hold('den', this.wood.den.at, 0xff9a4a, 14, 9); for (const s of STONES) if (Math.hypot(s.x - Y.x, s.z - Y.z) < 26 && W.guardian && !W.guardian.asleep) { Lights.hold(s, { x: s.x, y: height(s.x, s.z) + 2, z: s.z }, 0xffb45a, 8, 7); }
