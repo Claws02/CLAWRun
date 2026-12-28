@@ -11,6 +11,10 @@ export default {
     says: 'Roots that got up and walked. The wood is named for it.',
     stats: { heart: 620, might: 0.8, hide: 1.35, pace: 4.6 }, r: 1.7,
     strike: 'swipe', moves: ['quakestomp', 'rootsnare', 'ram', 'tailsweep'],
+    fight: { mood: 'snarl', tune: 'guardian', wakes: 'Watch the roots.', rages: 'Lead it into the standing stones.', acts: [
+        [['tailsweep', 7, 'near'], ['quakestomp', 6, ''], ['ram', 4, 'far']],
+        [['tailsweep', 7, 'near'], ['quakestomp', 5, ''], ['rootsnare', 6, ''], ['ram', 4, 'far']],
+        [['tailsweep', 6, 'near'], ['quakestomp', 4, ''], ['rootsnare', 5, ''], ['ram', 9, 'far']]] }, helps: 'quakestomp',
     gap: 7, every: 2.4, voice: { pitch: 55, rough: 1, long: 1.1 },
     body: {
         coat: { coat: 0x4a3a2c, belly: 0x2e251e, root: 0x5e4a36, rootTip: 0x8a7350, dark: 0x231c17, skull: 0xb9aa8a, moss: 0x6d9440, mossTip: 0xa9c858, heart: 0xffb04a, eye: 0xffc04a, lid: 0x3a2e24 },

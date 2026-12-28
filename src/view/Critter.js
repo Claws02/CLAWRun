@@ -17,7 +17,7 @@ const built = new Map();
 /** The body of a kind, made once and shared by all of them. */
 export function bodyOf(kind) {
     let b = built.get(kind.id);
-    if (!b) built.set(kind.id, b = sculpt(kind.body, { cells: kind.guardian ? 84 : quality.tier === 'mobile' ? 58 : 66 }));
+    if (!b) built.set(kind.id, b = sculpt(kind.body, { cells: kind.guardian ? 80 : kind.folk ? 52 : quality.tier === 'mobile' ? 58 : 66 }));
     return b;
 }
 const { sin, cos, max, min, abs, PI } = Math;
@@ -116,6 +116,9 @@ export class Critter {
         case 'dodge': O.rx += sin(a.k * PI) * 0.12; O.rz += (a.side || 0) * sin(a.k * PI) * 0.5; O.y += sin(a.k * PI) * 0.22; this.rr('fore', -0.7); this.rr('hind', 0.8); break;
         case 'lunge':
             if (!go && !after) { crouch(q); O.z -= 0.2 * q; O.rx -= 0.05 * q; this.r('neck', 0.5 * q); this.r('head', -0.3 * q + shake); this.rr('ear', 0.7 * q); this.r('tail1', -0.5 * q); O.rz += shake; } else { O.y += 0.12 * e * sin(clamp(a.k) * PI); O.rx += 0.06 * e; this.r('neck', 0.35 * e); this.r('head', -0.35 * e); this.rr('fore', -1.0 * e); this.rr('shin', 0.2 * e); this.rr('hind', 0.95 * e); this.r('jaw', 0.5 * e); O.s += 0.0; }
+            break;
+        case 'leap':
+            if (!go && !after) { crouch(q * 1.25); O.rx -= 0.12 * q; this.r('neck', 0.35 * q); this.r('head', -0.3 * q + shake); this.rr('ear', 0.6 * q); O.s -= 0.1 * q; } else { const d = go ? smooth(clamp((a.k - 0.45) * 2)) : 1; O.rx += (go ? -0.5 + 0.95 * d : 0.1) * e; this.rr('fore', (-1.1 + 0.5 * d) * e); this.rr('hind', (0.9 - 1.5 * d) * e); this.rr('hock', 0.3 * e); this.rr('foot', 0.5 * (1 - d) * e); this.rr('ear', 0.7 * (1 - d) * e); this.rr('wing', 0, 0, 0.7 * e); if (after) O.s -= 0.14 * e; }
             break;
         case 'burst':
             if (!go && !after) { crouch(q * 0.9); O.ry = -0.7 * q; this.r('head', 0.2 * q + shake); this.r('tail1', 0, 0.9 * q); O.s -= 0.07 * q; } else { O.ry = go ? -0.7 + smooth(clamp(a.k)) * (2 * PI + 0.7) : 0; O.y += 0.16 * e; this.r('tail1', 0, -0.9 * e); this.r('tail2', 0, -0.5 * e); O.s += 0.05 * e; this.rr('wing', 0, 0, 0.5 * e); }

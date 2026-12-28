@@ -8,54 +8,63 @@ import { THREE } from '../engine/lib.js';
 import { kitMaterials, wind, sky } from '../engine/Kit.js';
 import * as Land from '../sim/land.js';
 import { noise2 } from '../sim/rng.js';
-import { VALLEY as V } from '../data/valley.js';
+import { WORLD, PLACES, PONDS } from '../data/lands.js';
 import { GROWTH_COLOURS } from '../data/moods.js';
 
 const C = h => new THREE.Color(h), ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const PAINT = { grass: [C(0x6f8c3c), C(0x86a046)], meadow: [C(0x8b9c44), C(0xa4ac52)], moss: [C(0x43603a), C(0x587444)], ash: [C(0x7a5a48), C(0x8e6a50)], dirt: [C(0x8a6c48), C(0x9c7e56)], sand: [C(0xb8a070), C(0xc8b080)], rock: [C(0x7e776c), C(0x8e867a)], bed: [C(0x4e5a48), C(0x5e6a52)], snow: [C(0xdde6ea), C(0xeef3f5)] };
+const PAINT = { grass: [C(0x6f8c3c), C(0x86a046)], meadow: [C(0x8b9c44), C(0xa4ac52)], moss: [C(0x43603a), C(0x587444)], ash: [C(0x7a5a48), C(0x8e6a50)], dirt: [C(0x8a6c48), C(0x9c7e56)], sand: [C(0xb8a070), C(0xc8b080)], rock: [C(0x7e776c), C(0x8e867a)], bed: [C(0x4e5a48), C(0x5e6a52)], snow: [C(0xdde6ea), C(0xeef3f5)],
+    dust: [C(0xb8784a), C(0xd09a62)], clay: [C(0xa8623e), C(0xc48a5c)], amber: [C(0x8e6428), C(0xb07a30)], peat: [C(0x4c4230), C(0x65583a)], scree: [C(0x7e8894), C(0x9aa6b2)], redrock: [C(0x9a5638), C(0xb06a44)], bluerock: [C(0x74808e), C(0x8c98a6)], ice: [C(0x9cc4d8), C(0xc0dde8)], leaves: [C(0xb8641e), C(0xd89430)], packed: [C(0xb8c4cc), C(0xccd6dc)], trod: [C(0xc89a64), C(0xdab278)], mud: [C(0x5c4a32), C(0x6e5a3c)] };
+const HOW = { valley: { rock: 'rock', way: 'dirt' }, noon: { rock: 'redrock', way: 'trod' }, fen: { rock: 'rock', way: 'mud' }, rime: { rock: 'bluerock', way: 'packed' } };
 
 export class Ground {
-    constructor(scene) { this.scene = scene; this.group = new THREE.Group(); scene.add(this.group); this.pond = pond(); scene.add(this.pond); }
-    /** Paint it for a season (and build it the first time). */
-    dress(mood) {
-        const { n, cell, half, h } = Land.GRID, green = GROWTH_COLOURS[mood].ground, frost = mood === 'frost', N = n * n, pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), col = new Float32Array(N * 3), kind = new Float32Array(N * 3), c = new THREE.Color(), t = new THREE.Color();
-        const grassTint = C(GROWTH_COLOURS[mood].grass[0]);
-        for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-            const k = j * n + i, x = -half + i * cell, z = -half + j * cell, y = h[k]; pos.set([x, y, z], k * 3);
-            const nx = h[j * n + Math.max(0, i - 1)] - h[j * n + Math.min(n - 1, i + 1)], nz = h[Math.max(0, j - 1) * n + i] - h[Math.min(n - 1, j + 1) * n + i], l = Math.hypot(nx, 2 * cell, nz); nor.set([nx / l, 2 * cell / l, nz / l], k * 3);
+    constructor(scene) { this.scene = scene; this.group = new THREE.Group(); scene.add(this.group); this.ponds = PONDS.map(p => { const m = pond(p); scene.add(m); return m; }); }
+    /** Paint it (and build it the first time). `valley`: the light the valley is in; the other lands keep their own. */
+    dress(valley) {
+        if (this.was === valley) return; this.was = valley;
+        const { nx, nz, cell, x0, z0, h, path, rim } = Land.GRID, N = nx * nz, first = !this.geo, V = WORLD.lands[0];
+        const A = this.geo, pos = first ? new Float32Array(N * 3) : A.pos.array, nor = first ? new Float32Array(N * 3) : A.nor.array, col = first ? new Float32Array(N * 3) : A.color.array, kind = first ? new Float32Array(N * 3) : A.kind.array, c = new THREE.Color(), t = new THREE.Color(), tint = {}, G = l => GROWTH_COLOURS[l === V ? valley : l.mood];
+        for (const l of WORLD.lands) tint[l.id] = C(G(l).grass[0]);
+        for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+            const k = j * nx + i; if (rim[k] > 34) { if (first) { pos[k * 3] = x0 + i * cell; pos[k * 3 + 1] = h[k]; pos[k * 3 + 2] = z0 + j * cell; nor[k * 3 + 1] = 1; } continue; } const x = x0 + i * cell, z = z0 + j * cell, y = h[k], L = Land.landAt(x, z); if (!first && L !== V && rim[k] < -6) continue;
+            if (first) { pos[k * 3] = x; pos[k * 3 + 1] = y; pos[k * 3 + 2] = z; const ax = h[j * nx + Math.max(0, i - 1)] - h[j * nx + Math.min(nx - 1, i + 1)], az = h[Math.max(0, j - 1) * nx + i] - h[Math.min(nz - 1, j + 1) * nx + i], l = Math.sqrt(ax * ax + 4 * cell * cell + az * az); nor[k * 3] = ax / l; nor[k * 3 + 1] = 2 * cell / l; nor[k * 3 + 2] = az / l; }
             // The places run into one another: each weighs in by how near it is.
-            c.setRGB(0, 0, 0); let w = 0, gr = 0; const q = noise2(x * 0.09, z * 0.09, 21);
-            for (const p of V.places) { const d = Math.hypot(x - p.x, z - p.z) / p.r + (noise2(x * 0.07, z * 0.07, 33) - 0.5) * 0.5, a = Math.exp(-d * d * 3.4) + 1e-6, P = PAINT[p.ground]; t.copy(P[0]).lerp(P[1], q); if (p.ground !== 'ash') t.lerp(grassTint, p.ground === 'moss' ? 0.22 : 0.5); c.r += t.r * a; c.g += t.g * a; c.b += t.b * a; w += a; gr += a * (p.ground === 'ash' ? 0.1 : p.ground === 'moss' ? 0.6 : 1); }
-            c.multiplyScalar(1 / w); gr /= w; let pave = 0, rip = 0;
+            c.setRGB(0, 0, 0); let w = 0, gr = 0, pave = 0, rip = 0, green = 0; const q = noise2(x * 0.09, z * 0.09, 21), n7 = (noise2(x * 0.07, z * 0.07, 33) - 0.5) * 0.5, how = HOW[L.id];
+            for (const p of PLACES) { const dx = x - p.x, dz = z - p.z, e = Math.sqrt(dx * dx + dz * dz) / p.r; if (e > 2.6 && p.land !== L) continue; const d = e + n7, a = Math.exp(-d * d * 3.4) + (p.land === L ? 1e-6 : 0), P = PAINT[p.ground], o = GRAIN[p.ground]; t.copy(P[0]).lerp(P[1], q); if (o.tint) t.lerp(tint[p.land.id], o.tint); c.r += t.r * a; c.g += t.g * a; c.b += t.b * a; w += a; gr += a * o.green; pave += a * o.pave; rip += a * o.snow; green += a * G(p.land).ground; }
+            c.multiplyScalar(1 / w); gr /= w; pave /= w; rip /= w; green /= w;
             const lay = (P, a, g = 0) => { if (a <= 0) return; t.copy(P[0]).lerp(P[1], q); c.lerp(t, a); gr *= 1 - a * (1 - g); };
             const wob = (noise2(x * 0.3, z * 0.3, 40) - 0.5) * 1.6;
-            if (z < 66 && z > -58) lay(PAINT.dirt, ss(3.1, 1.1, Math.abs(x - Land.pathX(z)) + wob) * 0.9);
-            lay(PAINT.dirt, ss(V.den.r, V.den.r - 4, Math.hypot(x - V.den.x, z - V.den.z) + wob) * 0.8);
-            { const d = Math.hypot(x - V.ring.x, z - V.ring.z) + wob * 0.4, a = ss(V.ring.r + 1, V.ring.r - 1.5, d); lay(PAINT.dirt, a * 0.7); pave = Math.max(pave, a * ss(0.25, 0.6, noise2(x * 0.2, z * 0.2, 44) + 0.15)); lay(PAINT.rock, pave * 0.6); }
-            const deep = V.pond.level - y; lay(PAINT.sand, ss(-0.55, -0.12, deep) * (Math.hypot(x - V.pond.x, z - V.pond.z) < 34 ? 1 : 0)); lay(PAINT.bed, ss(0.15, 0.9, deep));
-            const steep = 1 - nor[k * 3 + 1]; lay(PAINT.rock, ss(0.16, 0.34, steep));
-            if (frost && deep < -0.1) { const s = ss(0.3, 0.6, noise2(x * 0.12, z * 0.12, 50) + 0.18) * ss(0.4, 0.15, steep); lay(PAINT.snow, s * 0.92); rip = s; }
-            col.set([c.r, c.g, c.b], k * 3); kind.set([pave, rip, gr * green], k * 3);
+            // Drifts of fallen leaves under the trees in the fen; bare cracks where the clay has baked.
+            if (L.id === 'fen') lay(PAINT.leaves, ss(0.5, 0.72, noise2(x * 0.14, z * 0.14, 46)) * 0.7);
+            if (path[k] < 6) { lay(PAINT[how.way], ss(3.1, 1.1, path[k] + wob) * 0.9); pave *= ss(1, 3, path[k]); }
+            if (L === V) lay(PAINT.dirt, ss(WORLD.den.r, WORLD.den.r - 4, Math.hypot(x - WORLD.den.x, z - WORLD.den.z) + wob) * 0.8);
+            { const g = L.ring, d = Math.hypot(x - g.x, z - g.z) + wob * 0.4; if (d < g.r + 1) { const a = ss(g.r + 1, g.r - 1.5, d); lay(PAINT[how.way], a * 0.7); pave = Math.max(pave, a * ss(0.25, 0.6, noise2(x * 0.2, z * 0.2, 44) + 0.15)); lay(PAINT[how.rock], pave * a * 0.6); } }
+            const pd = Land.pondAt(x, z, 1.6); let deep = -9; if (pd) { deep = pd.level - y; if (pd.ice) { const e = Math.hypot((x - pd.x) / pd.rx, (z - pd.z) / pd.rz) + (noise2(x * 0.09 + 50, z * 0.09 + 50, 4) - 0.5) * 0.3; const a = ss(1.08, 0.98, e); lay(PAINT.ice, a); rip *= 1 - a; pave = Math.max(pave, a * 0.35); } else { lay(L.id === 'fen' ? PAINT.mud : PAINT.sand, ss(-0.55, -0.12, deep)); lay(PAINT.bed, ss(0.15, 0.9, deep)); if (pd.hot) lay(PAINT.sand, ss(-0.4, 0.1, deep) * 0.8); } }
+            const steep = 1 - nor[k * 3 + 1]; lay(PAINT[how.rock], ss(0.16, 0.34, steep));
+            if (L === V && valley === 'frost' && deep < -0.1) { const s = ss(0.3, 0.6, noise2(x * 0.12, z * 0.12, 50) + 0.18) * ss(0.4, 0.15, steep); lay(PAINT.snow, s * 0.92); rip = s; }
+            if (L.id === 'rime' && steep < 0.3 && !(pd?.ice)) { const s = ss(0.35, 0.6, noise2(x * 0.1, z * 0.1, 51) + (rim[k] > -4 ? 0.3 : 0)) * ss(0.4, 0.2, steep) * ss(1.2, 3, path[k]); lay(PAINT.snow, s * 0.8); }
+            col[k * 3] = c.r; col[k * 3 + 1] = c.g; col[k * 3 + 2] = c.b; kind[k * 3] = pave; kind[k * 3 + 1] = rip; kind[k * 3 + 2] = gr * green;
         }
-        if (!this.geo) this.build(n, pos, nor, col, kind); else { this.geo.color.array.set(col); this.geo.kind.array.set(kind); this.geo.color.needsUpdate = this.geo.kind.needsUpdate = true; }
-        this.pond.material.uniforms.uIce.value = frost ? 1 : 0;
+        if (first) this.build(nx, nz, rim, pos, nor, col, kind); else A.color.needsUpdate = A.kind.needsUpdate = true;
+        for (const m of this.ponds) if (m.userData.p.land === V) m.material.uniforms.uIce.value = valley === 'frost' ? 1 : 0;
     }
-    build(n, pos, nor, col, kind) {
-        const A = this.geo = { pos: new THREE.BufferAttribute(pos, 3), nor: new THREE.BufferAttribute(nor, 3), color: new THREE.BufferAttribute(col, 3), kind: new THREE.BufferAttribute(kind, 3) }, S = Math.ceil((n - 1) / 6), mat = kitMaterials().ground;
-        for (let a = 0; a < 6; a++) for (let b = 0; b < 6; b++) {
-            const idx = []; for (let j = b * S; j < Math.min(n - 1, (b + 1) * S); j++) for (let i = a * S; i < Math.min(n - 1, (a + 1) * S); i++) { const p = j * n + i; idx.push(p, p + n, p + 1, p + 1, p + n, p + n + 1); }
-            const g = new THREE.BufferGeometry(); g.setAttribute('position', A.pos); g.setAttribute('normal', A.nor); g.setAttribute('color', A.color); g.setAttribute('aKind', A.kind); g.setIndex(idx);
+    build(nx, nz, rim, pos, nor, col, kind) {
+        const A = this.geo = { pos: new THREE.BufferAttribute(pos, 3), nor: new THREE.BufferAttribute(nor, 3), color: new THREE.BufferAttribute(col, 3), kind: new THREE.BufferAttribute(kind, 3) }, S = 28, mat = kitMaterials().ground;
+        for (let b = 0; b < nz - 1; b += S) for (let a = 0; a < nx - 1; a += S) {
+            const idx = []; for (let j = b; j < Math.min(nz - 1, b + S); j++) for (let i = a; i < Math.min(nx - 1, a + S); i++) { const p = j * nx + i; if (rim[p] > 31) continue; idx.push(p, p + nx, p + 1, p + 1, p + nx, p + nx + 1); } if (!idx.length) continue;
+            const g = new THREE.BufferGeometry(); g.setAttribute('position', A.pos); g.setAttribute('normal', A.nor); g.setAttribute('color', A.color); g.setAttribute('aKind', A.kind); g.setIndex(new THREE.Uint32BufferAttribute(idx, 1));
             const box = new THREE.Box3(), v = new THREE.Vector3(); for (const i of idx) box.expandByPoint(v.fromArray(pos, i * 3)); g.boundingBox = box; g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
             const m = new THREE.Mesh(g, mat); m.receiveShadow = true; this.group.add(m);
         }
     }
-    update() {}
 }
+// How each kind of ground is grained: how green it can be, how much of the season's grass is in its colour, paving or cracks, snow.
+const GRAIN = Object.fromEntries(Object.entries({ grass: [1, 0.5], meadow: [1, 0.5], moss: [0.6, 0.22], ash: [0.1, 0], dust: [0.1, 0], clay: [0, 0, 0.5], amber: [0.5, 0.3], peat: [0.4, 0.15], snow: [0, 0, 0, 0.9], scree: [0, 0, 0.3, 0.2] }).map(([k, [green, tint, pave = 0, snow = 0]]) => [k, { green, tint, pave, snow }]));
 
 // Still water: the sky in it, the bed through it near the bank, rings where somebody wades.
 export const ripples = { list: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, -99, 0)), i: 0, add(x, z, k = 1) { this.i = (this.i + 1) % 6; this.list[this.i].set(x, z, wind.time.value, k); } };
-function pond() {
-    const p = V.pond, n = 64, rows = 10, pos = [], idx = [], dep = [];
+function pond(p) {
+    if (p.ice) { const o = new THREE.Object3D(); o.userData.p = p; o.material = { uniforms: { uIce: { value: 1 } } }; return o; }
+    const n = p.rx > 15 ? 64 : 36, rows = 10, pos = [], idx = [], dep = [];
     for (let j = 0; j <= rows; j++) for (let i = 0; i < n; i++) { const a = i / n * 6.2832, r = j / rows * 1.42, x = p.x + Math.cos(a) * p.rx * r, z = p.z + Math.sin(a) * p.rz * r; pos.push(x, p.level, z); dep.push(p.level - Land.height(x, z)); }
     for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + (i + 1) % n; idx.push(a, b, a + n, b, b + n, a + n); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aDeep', new THREE.Float32BufferAttribute(dep, 1)); g.setIndex(idx); g.computeVertexNormals();
