@@ -1,6 +1,7 @@
 // ============================================================
 // UNIT — the rules, played without a picture (node qa/unit.mjs, a few seconds)
 // ============================================================
+import { ELEMENTS } from '../src/data/elements.js';
 import { World, newSave, mendSave, lessons, learn, setMove } from '../src/sim/world.js';
 import { Bot, ring, DT } from './bot.mjs';
 import { check } from '../src/data/check.js';
@@ -44,9 +45,19 @@ for (const c of LIST.filter(c => !c.guardian)) { let won = 0, lost = 0; const N 
 { const w = new World({ save: newSave('burrl'), seed: 2 }); w.you.x = 20; w.you.z = 0; w.hurt(w.you, 1e4, {}); ok(w.you.state === 'winded', 'you should fall'); run(w, 4); ok(w.you.up && w.you.hp === w.you.max && Math.hypot(w.you.x - VALLEY.den.x, w.you.z - VALLEY.den.z) < 6, 'you should wake in the den'); }
 { const w = new World({ save: newSave('burrl'), seed: 2 }); const g = w.guardian; g.asleep = false; g.hp = 1; w.hurt(g, 5, { from: w.you }); const ev = run(w, 8); ok(ev.some(e => e.type === 'season') && w.save.season === 1 && w.guardian.level === VALLEY.guardian.level + 6, 'Old Snarl bowing should turn the year'); }
 
+// ---- what the picture is told: every event that is about somebody says who
+{ const { w, foes: [f] } = ring({ level: 9, foes: [{ kind: 'skirl', level: 1 }], friends: [{ kind: 'dewsnout', level: 2 }] }); w.save.pack[0].wins = 1; w.beaten(f, w.you); const t = w.events.find(e => e.type === 'teaches'); ok(t?.who?.kind.id === 'dewsnout', 'a friend ready to teach should say who it is'); }
+
 // ---- saves: whatever is in storage, a game starts
 for (const s of [null, {}, 'x', { v: 1 }, { v: 1, you: { kind: 'dragon' } }]) ok(mendSave(s) === null, 'a hopeless save was kept');
 { const s = mendSave({ v: 1, you: { kind: 'skirl', level: 'NaN', xp: -4, moves: ['zzz', 'whirl', 'whirl'], known: ['nope'] }, pack: [{ uid: 1, kind: 'burrl', level: 900, moves: null }, { kind: 'ghost' }, null], with: [1, 7], at: { x: 1e9, z: 'q' }, season: -3 }); ok(s.you.level === 1 && s.you.moves.length === 4 && new Set(s.you.moves).size === 4 && s.pack.length === 1 && s.pack[0].level === 40 && s.with.length === 1 && s.season === 0, 'a broken save was not mended'); new World({ save: s }).step(DT); }
+
+// ---- music: every bar adds up, every part has an instrument
+{ const { PIECES, STINGS, TUNE_OF } = await import('../src/data/music.js'), { read, barsOf, write } = await import('../src/audio/Compose.js'), { INSTRUMENTS } = await import('../src/audio/Instruments.js'); for (const [k, p] of Object.entries(PIECES)) { for (const S of Object.values(p.sections)) S.tune.split('|').forEach((b, i) => ok(Math.abs(read(b).length_ - p.beats) < 1e-6, `${k}: bar ${i + 1} is not ${p.beats} beats: ${b}`)); for (const q of Object.values(p.parts)) { ok(q.of === 'drums' ? Object.keys(q.drums).every(d => INSTRUMENTS[d]) : INSTRUMENTS[q.by], `${k}: a part nobody can play`); if (q.of !== 'drums') for (const b of barsOf(p)) ok(write(p, q, b).every(e => isFinite(e.semi)), `${k}: a note that isn't one`); } } for (const S of Object.values(STINGS)) read(S.notes); for (const p of VALLEY.places) ok(PIECES[TUNE_OF[p.id]], `${p.name} has no music`); }
+
+// ---- colours: what is read can be read (WCAG 2.2: 4.5 to 1)
+{ const { readFileSync } = await import('node:fs'), css = readFileSync(new URL('../css/game.css', import.meta.url), 'utf8'), C = Object.fromEntries([...css.matchAll(/--(\w+): (#[0-9a-f]{6})/g)].map(m => [m[1], m[2]])), L = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0), ratio = (a, b) => { const [x, y] = [L(a), L(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  for (const [a, b] of [[C.ink, C.bark], [C.ink2, C.bark], [C.bark, C.night], [C.ink, C.amber], ['#a5300f', C.bark], ['#41602a', C.bark], ...Object.values(ELEMENTS).map(e => [C.ink, e.css])]) ok(ratio(a, b) >= 4.5, `${a} on ${b} is only ${ratio(a, b).toFixed(1)} to 1`); }
 
 // ---- anything a thumb can do, for a while: nothing breaks
 for (let seed = 1; seed <= 6; seed++) { const save = newSave(LIST.filter(c => c.you)[seed % 4].id); save.you.level = seed * 2; const w = new World({ save, seed }), r = rng(seed * 31), Y = w.you; let sane = true;

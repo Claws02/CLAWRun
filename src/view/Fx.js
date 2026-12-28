@@ -30,7 +30,9 @@ void main() { float e, f, edge; vec2 p = vP; float r = length(p);
   if (uShape < 0.5) { e = 1.0 - r; f = r; } else if (uShape < 1.5) { float a = abs(atan(p.x, p.y)); e = min(1.0 - r, (uArc - a) * r); f = r; } else { e = min(1.0 - abs(p.x), min(p.y + 1.0, 1.0 - p.y) * uArc); f = p.y * 0.5 + 0.5; }
   if (e < 0.0) discard; float w = fwidth(e) * 1.6 + 0.012; edge = smoothstep(0.05 + w, 0.02, e); float in_ = smoothstep(uFill + 0.02, uFill - 0.02, f), front = smoothstep(0.07, 0.0, abs(f - uFill));
   float hatch = 0.75 + 0.25 * sin((p.x + p.y) * 26.0 - uTime * 5.0);
-  float a = max(edge * 0.95, max(in_ * 0.42 * hatch, front * 0.8)) + 0.1; gl_FragColor = vec4(mix(uCol, vec3(1.0, 0.95, 0.85), max(edge, front) * 0.45), a * uA); }` }));
+  // A dark skirt round a bright line, so it reads on any ground, and by shape as much as by colour.
+  float skirt = smoothstep(0.17, 0.03, e) * 0.55, a = max(max(edge, skirt), max(in_ * 0.5 * hatch, front * 0.85)) + 0.12;
+  vec3 c = mix(uCol, vec3(1.0, 0.96, 0.86), max(edge, front) * 0.5); c = mix(c, vec3(0.1, 0.06, 0.04), clamp(skirt * 1.4 * (1.0 - edge) * (1.0 - front) * (1.0 - in_ * 0.7), 0.0, 1.0)); gl_FragColor = vec4(c, min(1.0, a) * uA); }` }));
         g.setAttribute('aP', new THREE.BufferAttribute(Float32Array.from({ length: this.n * this.n * 2 }, (_, i) => this.uv[(i >> 1) * 3 + i % 2]), 2)); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.renderOrder = 4; scene.add(this.mesh);
     }
     show({ x, z, face = 0, shape, w, l, arc = 1, fill, col, a = 1, t }) {

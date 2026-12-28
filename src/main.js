@@ -6,6 +6,7 @@
 import * as R from './engine/Renderer.js';
 import { Stage, faces } from './view/Stage.js';
 import { World, newSave } from './sim/world.js';
+import { height, pathX } from './sim/land.js';
 import { FEEL } from './data/feel.js';
 import { VALLEY, season } from './data/valley.js';
 import { Hud } from './ui/Hud.js';
@@ -23,9 +24,11 @@ const set = s => { state = s; if (input) { input.live = s === 'play'; if (s !== 
 const keep = () => { if (!world || world.peaceful) return; const Y = world.you; if (Y.up && !world.trial && !world.fighting) world.save.at = { x: Y.x, z: Y.z }; store.keep(world.save); };
 
 // ---- the title, and choosing ------------------------------------------------------------------------------------------------
-function show(kind, save = null) { world = new World({ save: save ? { ...save, at: { x: 1.5, z: 50 }, with: save.with } : { ...newSave(kind), at: { x: 1.5, z: 50 } }, seed: 3, peaceful: true }); world.you.face = 0.5; stage.dress(season(save?.season || 0).mood); stage.enter(world); }
-function title() { const save = store.load(); set('title'); show(save?.you.kind || 'burrl', save); scene = () => { const t = performance.now() / 1000, p = innerHeight > innerWidth; return { yaw: Math.PI + 0.55 + Math.sin(t * 0.05) * 0.12, pitch: 0.06, dist: p ? 6.6 : 4.9, y: 1.05 + (p ? 0.55 : 0.32), x: 1.5, z: 50 }; }; stage.cam.fresh = true; screens.title({ save, go: () => play(store.load()), fresh: () => choose(), options: () => options(title) }); }
-function choose() { set('choose'); scene = () => { const t = performance.now() / 1000, p = innerHeight > innerWidth, short = innerHeight < 520; return { yaw: Math.PI + 0.5 + Math.sin(t * 0.4) * 0.35, pitch: 0.13, dist: p ? 5.2 : 4.3, y: short ? 0.7 : p ? 0.35 : 0.3, x: 1.5 + (short ? 0.9 : 0), z: 50 }; }; screens.choose({ look: k => { show(k); sound.voice(world.you, 'glad', 0.35); world.you.happy = 0.6; }, pick: k => { store.clear(); const s = newSave(k); store.keep(s); play(s); }, back: title }); }
+const SPOT = { x: pathX(47), z: 47 }, GROUND = height(SPOT.x, SPOT.z);      // on the path, the valley behind
+function show(kind, save = null) { world = new World({ save: { ...(save || newSave(kind)), at: SPOT }, seed: 3, peaceful: true }); world.you.face = 0.45; world.pack.forEach((f, i) => { f.x = SPOT.x + (i ? 1.7 : -1.6); f.z = SPOT.z - 0.9; f.face = i ? -0.1 : 0.7; }); stage.dress(season(save?.season || 0).mood); stage.enter(world); }
+const shape = () => innerHeight > innerWidth ? 'tall' : innerHeight < 520 ? 'short' : 'wide', now = () => performance.now() / 1000;
+function title() { const save = store.load(), L = { tall: [5.6, 0.95], short: [4.6, 0.5], wide: [5.2, 0.85] }; set('title'); show(save?.you.kind || 'burrl', save); scene = () => { const [dist, up] = L[shape()]; return { yaw: Math.PI + 0.18 + Math.sin(now() * 0.05) * 0.1, pitch: 0.05, dist, y: GROUND + up, ...SPOT }; }; stage.cam.fresh = true; screens.title({ save, go: () => play(store.load()), fresh: () => choose(), options: () => options(title) }); }
+function choose() { const L = { tall: [4.3, 0.02, 0], short: [3.5, 0.5, 1.5], wide: [4.6, 0.2, 0] }; set('choose'); scene = () => { const [dist, up, side] = L[shape()]; return { yaw: Math.PI + 0.12 + Math.sin(now() * 0.4) * 0.22, pitch: 0.12, dist, y: GROUND + up, x: SPOT.x + side, z: SPOT.z }; }; screens.choose({ look: k => { show(k); sound.voice(world.you, 'glad', 0.35); world.you.happy = 0.6; }, pick: k => { store.clear(); const s = newSave(k); store.keep(s); play(s); }, back: title }); }
 function options(back) { screens.settings({ back, quality: k => R.setQuality(k) }); }
 
 // ---- playing ------------------------------------------------------------------------------------------------------------------------

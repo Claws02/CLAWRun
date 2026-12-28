@@ -181,7 +181,7 @@ export class World {
         if (o.side === 'pack') { o.windT = 10; o.say('frienddown'); return; }
         const n = o.brain; n.mode = 'winded'; this.save.met[o.kind.id] = this.save.met[o.kind.id] || { beat: 0, joined: 0 }; this.save.met[o.kind.id].beat++;
         const got = GROWTH.worth(o.level) * (o.kind.guardian ? 6 : 1); this.grow(got, o);
-        for (const f of this.pack) { const p = this.save.pack.find(q => q.uid === f.uid); p.wins = (p.wins || 0) + 1; const H = GROWTH.hearts; if (H.includes(p.wins)) this.say('teaches', { friend: p, body: f }); }
+        for (const f of this.pack) { const p = this.save.pack.find(q => q.uid === f.uid); p.wins = (p.wins || 0) + 1; const H = GROWTH.hearts; if (H.includes(p.wins)) f.say('teaches', { friend: p }); }
         if (o.kind.guardian) { o.windT = 7; this.say('guardian', { who: o }); } else this.say('beaten', { who: o, by, got });
     }
     grow(xp, from) {

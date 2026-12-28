@@ -15,7 +15,7 @@ import { noise2 } from '../sim/rng.js';
 class Patch {
     constructor(scene, geo, { step, side, grow }) {
         Object.assign(this, { step, n: side, grow }); const N = side * side;
-        this.mat = dress(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { sway: 'blade', tile: false, key: '-grass', also: sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);'); } });
+        this.mat = dress(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { sway: 'blade', tile: false, key: '-grass', also: sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);'); sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', 'transformed *= smoothstep(1.4, 3.4, distance(cameraPosition, (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz));      // never in front of your eyes\n#include <project_vertex>'); } });
         this.mesh = new THREE.InstancedMesh(geo, this.mat, N); this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; scene.add(this.mesh);
         this.at = new Int32Array(N * 2).fill(1 << 30); this.k = new Float32Array(N); this.y = new Float32Array(N); this.o = new THREE.Object3D(); this.c = new THREE.Color();
     }
@@ -40,13 +40,15 @@ export class Grass {
         const tall = (x, z) => 0.5 + noise2(x * 0.08, z * 0.08, 61) * 0.9;
         this.blades = new Patch(scene, tuft(), { step: 0.46, side: hi ? 84 : 56, grow: (x, z, r1, r2, r3, c) => {
             if (bare(x, z)) return 0; const p = Land.place(x, z), w = V.pond.level - Land.height(x, z); if (w > -0.12) return 0; const ash = p.ground === 'ash'; if (r3 > (ash ? 0.16 : p.ground === 'moss' ? 0.6 : 0.95)) return 0;
-            const F = this.G.flowers, bloom = !ash && r1 > 0.94 && noise2(x * 0.11, z * 0.11, 70) > 0.5; c.setHex(ash ? 0x8a6a4c : bloom ? F[Math.floor(r2 * 4)] : this.G.grass[Math.floor(r2 * 3)]); if (p.ground === 'moss' && !bloom) c.multiplyScalar(0.72); c.multiplyScalar(bloom ? 1.1 : 0.8 + 0.2 * r3); return (ash ? 0.24 : 0.36) * tall(x, z) * (0.7 + r1 * 0.6) * (p.open ? 1.35 : 1); } });
+            c.setHex(ash ? 0x8a6a4c : this.G.grass[Math.floor(r2 * 3)]); if (p.ground === 'moss') c.multiplyScalar(0.72); c.multiplyScalar(0.8 + 0.2 * r3); return (ash ? 0.24 : 0.36) * tall(x, z) * (0.7 + r1 * 0.6) * (p.open ? 1.35 : 1); } });
+        this.blooms = new Patch(scene, flower(), { step: 1.1, side: hi ? 34 : 24, grow: (x, z, r1, r2, r3, c) => { if (bare(x, z)) return 0; const p = Land.place(x, z); if (p.ground === 'ash' || V.pond.level - Land.height(x, z) > -0.2 || noise2(x * 0.11, z * 0.11, 70) < (p.open ? 0.5 : 0.62) || r3 > (p.ground === 'moss' ? 0.25 : 0.6)) return 0; c.setHex(this.G.flowers[Math.floor((noise2(x * 0.05, z * 0.05, 90) * 0.7 + r2 * 0.3) * 3.99)]); return 0.6 + r1 * 0.35; } });
         this.ferns = new Patch(scene, fern(), { step: 1.5, side: hi ? 34 : 24, grow: (x, z, r1, r2, r3, c) => {
             if (bare(x, z)) return 0; const p = Land.place(x, z), w = V.pond.level - Land.height(x, z);
             if (w > -0.35 && w < 0.35 && Math.hypot(x - V.pond.x, z - V.pond.z) < 40) { c.setHex(0x8aa050); return r3 < 0.6 ? 1.5 + r1 * 0.5 : 0; } if (w > -0.3) return 0; const t = noise2(x * 0.1, z * 0.1, 80); if (p.ground === 'ash' || t < (p.fern || p.roots ? 0.48 : 0.62) || r3 > 0.75) return 0; c.setHex(this.G[p.roots ? 'snarl' : 'oak'][Math.floor(r2 * 3)]); return 0.62 + r1 * 0.4; } });
     }
-    dress(mood) { this.G = GROWTH_COLOURS[mood]; this.blades.reset(); this.ferns.reset(); }
-    update(p) { wind.hero.value.set(p.x, p.y, p.z); this.blades.update(p); this.ferns.update(p); }
+    // Flowers, in drifts.
+    dress(mood) { this.G = GROWTH_COLOURS[mood]; this.blades.reset(); this.ferns.reset(); this.blooms.reset(); }
+    update(p) { wind.hero.value.set(p.x, p.y, p.z); this.blades.update(p); this.ferns.update(p); this.blooms.update(p); }
 }
 function geo(pos, col) { const g = new THREE.BufferGeometry(), n = pos.length / 3; g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => i % 3 === 1 ? 1 : 0), 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return g; }
 function tuft() {
@@ -56,4 +58,10 @@ function tuft() {
 // A fern: seven fronds arching out, each with its leaflets.
 function fern() {
     const pos = [], col = []; for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + seeded(i) * 0.5, L = 0.85 + seeded(i + 5) * 0.3, H = 0.75 + seeded(i + 9) * 0.25, at = t => [Math.cos(a) * L * t, H * Math.sin(t * 1.9) * 0.95, Math.sin(a) * L * t]; for (let q = 1; q < 9; q++) { const t = q / 9, [x, y, z] = at(t), [x2, y2, z2] = at(t + 0.1), w = 0.27 * Math.sin(Math.min(1, t * 1.15 + 0.12) * Math.PI) + 0.015; for (const s of [-1, 1]) { pos.push(x, y, z, x2, y2, z2, x + Math.cos(a) * 0.09 - Math.sin(a) * w * s, y - 0.05, z + Math.sin(a) * 0.09 + Math.cos(a) * w * s); const k = 0.55 + t * 0.4; col.push(k * 0.8, k * 0.8, k * 0.7, k, k, k * 0.85, k * 1.25, k * 1.25, k); } } } return geo(pos, col);
+}
+// A few flowers on thin stems: five petals and a dark eye. The petals take the colour; stems stay dim.
+function flower() {
+    const pos = [], col = []; for (let i = 0; i < 4; i++) { const a = i * 2.2 + 0.4, r = 0.1 + 0.17 * seeded(i + 2), x = Math.cos(a) * r, z = Math.sin(a) * r, h = 0.5 + 0.3 * seeded(i + 7), R = 0.075 + 0.02 * seeded(i), tx = x + Math.cos(a) * 0.08, tz = z + Math.sin(a) * 0.08; pos.push(x - 0.008, 0, z, x + 0.008, 0, z, tx, h, tz); for (let k = 0; k < 3; k++) col.push(0.2, 0.3, 0.12);
+        for (let q = 0; q < 5; q++) { const b = q / 5 * 6.283 + i, d = 0.62; pos.push(tx, h, tz, tx + Math.cos(b - d) * R, h + 0.03, tz + Math.sin(b - d) * R, tx + Math.cos(b + d) * R, h + 0.03, tz + Math.sin(b + d) * R, tx + Math.cos(b - d) * R, h + 0.03, tz + Math.sin(b - d) * R, tx + Math.cos(b) * R * 1.35, h + 0.015, tz + Math.sin(b) * R * 1.35, tx + Math.cos(b + d) * R, h + 0.03, tz + Math.sin(b + d) * R); col.push(0.4, 0.3, 0.1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.9, 0.9, 0.9, 1, 1, 1); } }
+    return geo(pos, col);
 }

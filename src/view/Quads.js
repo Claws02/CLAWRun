@@ -149,7 +149,7 @@ export const decalMat = () => new THREE.ShaderMaterial({
                 lines = max(lines, smoothstep(0.045, 0.0, abs(d + (n - 0.5) * 0.35 - 0.72)) * 0.55 * step(0.35, n));      // and a broken ring round it
                 col = vec3(0.08, 0.065, 0.05); a = max(lines, dent) * 0.85;
             }
-            a *= fade;
+            a *= fade * smoothstep(1.0, 0.78, d);
             if (a < 0.01) discard;
             gl_FragColor = vec4(col, a);
         }`,
