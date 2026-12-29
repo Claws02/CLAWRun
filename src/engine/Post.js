@@ -2,8 +2,8 @@
 // POST — the finished picture: glow, shafts of light, colour
 // ============================================================
 //
-// Works on the frame as drawn (tone-mapped, on the canvas), so no material
-// needs to know about it: the canvas is copied to a texture, what is bright
+// Works on the frame as drawn (tone-mapped), so no material needs to know
+// about it: the scene is drawn to a texture, what is bright
 // AND colourful (fire, runes, lightning, water's glint; not a white wall or a
 // pale sky) is blurred at a quarter, an eighth and a sixteenth of the size,
 // and one last pass puts it back with the colour grade:
@@ -17,7 +17,13 @@
 //              with lens(); it costs one shifted texture read, not another pass
 //
 // Seven small passes. The quality ladder drops it at its last rung
-// (Renderer.LEVELS), and 'battery' never has it.
+// (Renderer.LEVELS), and 'battery' never has it: one plain pass instead.
+//
+// The picture never changes size while you play. The scene is drawn into the
+// corner of one target made once, as much of it as this device can hold just
+// now (`k`), and the last pass stretches that over the screen. Until
+// 2026-12-29 every change of sharpness made the canvas and ten textures anew,
+// and a phone stopped to do it: up to 82 times in five minutes.
 // ============================================================
 import { THREE } from './lib.js';
 import { POST } from '../data/look.js';
@@ -39,15 +45,15 @@ export class Post {
         this.quad.frustumCulled = false;
         this.scene = new THREE.Scene();
         this.scene.add(this.quad);
-        const t = () => ({ value: null }), px = () => ({ value: new THREE.Vector2() });
+        const t = () => ({ value: null }), px = () => ({ value: new THREE.Vector2() }), part = this.part = px();
         this.bright = _mat(/* glsl */`
-            uniform sampler2D tMap; uniform vec2 uPx;
+            uniform sampler2D tMap; uniform vec2 uPx, uK;
             vec3 pick(vec2 o) {
-                vec3 c = texture2D(tMap, vUv + o * uPx).rgb;
+                vec3 c = texture2D(tMap, min(vUv * uK + o * uPx, uK - uPx)).rgb;
                 float hi = max(c.r, max(c.g, c.b)), lo = min(c.r, min(c.g, c.b)), sat = (hi - lo) / max(hi, 1e-3);
                 return c * smoothstep(0.78, 1.0, hi) * (0.05 + smoothstep(0.25, 0.7, sat));
             }
-            void main() { gl_FragColor = vec4((pick(vec2(-1.0, -1.0)) + pick(vec2(1.0, -1.0)) + pick(vec2(-1.0, 1.0)) + pick(vec2(1.0, 1.0))) * 0.25, 1.0); }`, { tMap: t(), uPx: px() });
+            void main() { gl_FragColor = vec4((pick(vec2(-1.0, -1.0)) + pick(vec2(1.0, -1.0)) + pick(vec2(-1.0, 1.0)) + pick(vec2(1.0, 1.0))) * 0.25, 1.0); }`, { tMap: t(), uPx: px(), uK: part });
         this.blur = _mat(/* glsl */`
             uniform sampler2D tMap; uniform vec2 uPx;
             void main() {
@@ -58,14 +64,14 @@ export class Post {
             }`, { tMap: t(), uPx: px() });
         // The sun's light smeared away from it: what stands in front leaves its shadow in the smear.
         this.rays = _mat(/* glsl */`
-            uniform sampler2D tMap; uniform vec2 uSun; uniform float uK;
+            uniform sampler2D tMap; uniform vec2 uSun, uK; uniform float uHow;
             void main() {
                 vec2 d = (uSun - vUv) / 14.0, p = vUv; float sum = 0.0, w = 1.0;
-                for (int i = 0; i < 14; i++) { p += d; float l = dot(texture2D(tMap, clamp(p, 0.0, 1.0)).rgb, vec3(0.333)); sum += smoothstep(0.62, 0.95, l) * w * smoothstep(0.55, 0.0, distance(p, uSun)); w *= 0.93; }
-                gl_FragColor = vec4(vec3(sum / 9.0 * uK), 1.0);
-            }`, { tMap: t(), uSun: px(), uK: { value: 0 } });
+                for (int i = 0; i < 14; i++) { p += d; float l = dot(texture2D(tMap, clamp(p, 0.0, 0.995) * uK).rgb, vec3(0.333)); sum += smoothstep(0.62, 0.95, l) * w * smoothstep(0.55, 0.0, distance(p, uSun)); w *= 0.93; }
+                gl_FragColor = vec4(vec3(sum / 9.0 * uHow), 1.0);
+            }`, { tMap: t(), uSun: px(), uK: part, uHow: { value: 0 } });
         this.final = _mat(/* glsl */`
-            uniform sampler2D tMap, tA, tB, tC, tR; uniform vec3 uSunCol; uniform float uGlow, uShafts, uSat, uCon, uVig;
+            uniform sampler2D tMap, tA, tB, tC, tR; uniform vec2 uK, uPx; uniform vec3 uSunCol; uniform float uGlow, uShafts, uSat, uCon, uVig;
             uniform vec4 uLens[${LENSES}]; uniform float uRing[${LENSES}], uAspect, uTime; uniform int uLenses;
             void main() {
                 vec2 uv = vUv;
@@ -74,7 +80,7 @@ export class Post {
                     vec4 L = uLens[i]; vec2 d = (vUv - L.xy) * vec2(uAspect, 1.0); float q = length(d) / L.z;
                     if (q < 1.0) uv -= d / max(length(d), 1e-4) / vec2(uAspect, 1.0) * L.w * (uRing[i] > 0.5 ? smoothstep(0.55, 0.85, q) * smoothstep(1.0, 0.85, q) : (q * (1.0 - q * q) * 2.4 + sin(q * 15.0 - uTime * 21.0) * (1.0 - q) * 0.35));
                 }
-                vec3 c = texture2D(tMap, uv).rgb;
+                vec3 c = texture2D(tMap, clamp(uv * uK, uPx, uK - uPx)).rgb;
                 vec3 g = texture2D(tA, vUv).rgb * 0.5 + texture2D(tB, vUv).rgb * 0.75 + texture2D(tC, vUv).rgb;
                 g += uSunCol * texture2D(tR, vUv).r * uShafts;
                 c = mix(c, c * c * (3.0 - 2.0 * c), uCon * smoothstep(0.0, 0.35, max(c.r, max(c.g, c.b))));                                  // contrast, without clipping either end
@@ -85,8 +91,9 @@ export class Post {
                 vec2 q = vUv - 0.5;
                 c *= 1.0 - uVig * smoothstep(0.18, 0.62, dot(q, q) * 1.5);
                 gl_FragColor = vec4(c + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0, 1.0);
-            }`, { tMap: t(), tA: t(), tB: t(), tC: t(), tR: t(), uSunCol: { value: new THREE.Color() }, uGlow: { value: POST.glow }, uShafts: { value: POST.shafts }, uSat: { value: POST.saturation }, uCon: { value: POST.contrast }, uVig: { value: POST.vignette },
+            }`, { tMap: t(), uK: part, uPx: px(), tA: t(), tB: t(), tC: t(), tR: t(), uSunCol: { value: new THREE.Color() }, uGlow: { value: POST.glow }, uShafts: { value: POST.shafts }, uSat: { value: POST.saturation }, uCon: { value: POST.contrast }, uVig: { value: POST.vignette },
                 uLens: { value: Array.from({ length: LENSES }, () => new THREE.Vector4()) }, uRing: { value: new Array(LENSES).fill(0) }, uLenses: { value: 0 }, uAspect: { value: 1 }, uTime: { value: 0 } });
+        this.plain = _mat('uniform sampler2D tMap; uniform vec2 uK, uPx; void main() { gl_FragColor = vec4(texture2D(tMap, min(vUv * uK, uK - uPx)).rgb, 1.0); }', { tMap: t(), uK: part, uPx: px() });
         this.w = this.h = 0;
     }
 
@@ -105,12 +112,17 @@ export class Post {
     }
     _pass(mat, to) { this.quad.material = mat; this.r.setRenderTarget(to); this.r.render(this.scene, this.cam); }
 
-    /** Where to draw the scene, so that render() can finish it. */
-    target() { this.r.getDrawingBufferSize(_size); if (_size.x !== this.w || _size.y !== this.h) this._resize(_size.x, _size.y); return this.whole; }
-    /** After the scene has been drawn to target(). `sun`: where it stands from here (a direction), and its colour on screen. */
-    render(camera, sunDir, sunCol) {
+    /** Where to draw the scene, so that render() can finish it: `k` of its width and height are used. */
+    target(k = 1) {
+        this.r.getDrawingBufferSize(_size); if (_size.x !== this.w || _size.y !== this.h) this._resize(_size.x, _size.y);
+        const w = Math.max(2, Math.round(this.w * Math.min(1, k))), h = Math.max(2, Math.round(this.h * Math.min(1, k)));
+        this.whole.viewport.set(0, 0, w, h); this.part.value.set(w / this.w, h / this.h); return this.whole;          // (all of it is still cleared: a chip that must keep what was there would have to fetch it first)
+    }
+    /** After the scene has been drawn to target(). `sunDir`, `sunCol`: where the sun stands from here, and its colour on screen. `plain`: as it is, no more. */
+    render(camera, sunDir, sunCol, plain = false) {
         const r = this.r, clear = r.autoClear;
         r.autoClear = false;
+        if (plain) { const P = this.plain.uniforms; P.tMap.value = this.frame; P.uPx.value.set(0.5 / this.w, 0.5 / this.h); this._pass(this.plain, null); r.autoClear = clear; return; }
         const B = this.bright.uniforms, U = this.blur.uniforms;
         let from = this.frame, fw = this.w, fh = this.h, mat = this.bright;
         for (const [a, b] of this.levels) {
@@ -123,11 +135,11 @@ export class Post {
         // Shafts: only with the sun ahead and near the picture.
         _v.copy(sunDir).multiplyScalar(100).add(camera.position).project(camera);
         const away = Math.max(Math.abs(_v.x), Math.abs(_v.y)), k = _v.z < 1 ? Math.max(0, Math.min(1, (1.7 - away) / 0.7)) : 0;
-        this.rays.uniforms.uK.value = k;
+        this.rays.uniforms.uHow.value = k;
         if (k > 0 || this.lit) { this.rays.uniforms.tMap.value = this.frame; this.rays.uniforms.uSun.value.set(_v.x * 0.5 + 0.5, _v.y * 0.5 + 0.5); this._pass(this.rays, this.ray); }
         this.lit = k > 0;
         const F = this.final.uniforms;
-        F.tMap.value = this.frame; F.tA.value = this.levels[0][0].texture; F.tB.value = this.levels[1][0].texture; F.tC.value = this.levels[2][0].texture; F.tR.value = this.ray.texture;
+        F.tMap.value = this.frame; F.uPx.value.set(0.5 / this.w, 0.5 / this.h); F.tA.value = this.levels[0][0].texture; F.tB.value = this.levels[1][0].texture; F.tC.value = this.levels[2][0].texture; F.tR.value = this.ray.texture;
         F.uSunCol.value.copy(sunCol);
         this._lenses(camera, F);
         this._pass(this.final, null);
@@ -150,5 +162,5 @@ export class Post {
     /** Time goes on for the lenses, whether or not they are drawn (Renderer.render). */
     static tick(dt) { for (let i = lenses.length - 1; i >= 0; i--) { const l = lenses[i]; if ((l.t += dt) >= l.secs) lenses.splice(i, 1); } }
     _free() { this.whole?.dispose(); this.levels?.flat().forEach(t => t.dispose()); this.ray?.dispose(); }
-    dispose() { this._free(); for (const m of [this.bright, this.blur, this.rays, this.final]) m.dispose(); this.quad.geometry.dispose(); }
+    dispose() { this._free(); for (const m of [this.bright, this.blur, this.rays, this.final, this.plain]) m.dispose(); this.quad.geometry.dispose(); }
 }

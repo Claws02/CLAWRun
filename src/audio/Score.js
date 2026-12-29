@@ -11,11 +11,13 @@
 //   2  you are fighting it         the horns take the tune up
 //   3  the worst of it             a boss, or nearly done for: everyone
 //
+// Where a page may have no thread of its own to bake on, it is done here, a little a frame, and less in a fight.
+//
 // Up at once, on the next half beat; down again only when it has been over for a while, with a few notes to say so.
 // The fight is the same piece in the same key at the same pace, so nothing ever cuts.
 // ============================================================
 import { MUSIC as M, PIECES, STINGS } from '../data/music.js';
-import { INSTRUMENTS, parts, bake } from './Instruments.js';
+import { INSTRUMENTS, parts, baking } from './Instruments.js';
 import { barsOf, beat, read, semis, tone, write } from './Compose.js';
 
 const hzOf = midi => 440 * 2 ** ((midi - 69) / 12);
@@ -38,9 +40,10 @@ export class Score {
     // ---- the instruments ------------------------------------------------------------------------------------------
     _need(names) { for (const n of names) if (!this.want.has(n)) { this.want.add(n); this.queue.push(...parts([n])); } }
     _bake() {
+        if (this.hand) { const t = performance.now(), most = this.level > 0 ? 1 : 2.5; do { const r = this.hand.next(); if (r.done) { this.hand = null; const j = this.job; this.job = null; this._have(j, r.value); return; } } while (performance.now() - t < most); return; }
         if (this.job || !this.queue.length) return;
-        const j = this.queue.shift(), rate = this.ctx.sampleRate;
-        if (this.baker) { this.job = j; this.baker.postMessage({ id: 0, ...j, rate }); } else this._have(j, bake(j.name, j.hz, rate));
+        const j = this.job = this.queue.shift(), rate = this.ctx.sampleRate;
+        if (this.baker) this.baker.postMessage({ id: 0, ...j, rate }); else this.hand = baking(j.name, j.hz, rate);
     }
     _have({ name, hz }, data) { const b = this.ctx.createBuffer(1, data.length, this.ctx.sampleRate); b.copyToChannel(data, 0); if (!this.kit.has(name)) this.kit.set(name, []); this.kit.get(name).push({ hz, buffer: b }); }
     get ready() { return !this.queue.length && !this.job; }

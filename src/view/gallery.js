@@ -13,5 +13,5 @@ const d = +(q.get('d') || 1.7 * cols + 1.4), h = +(q.get('h') || 0.6); camera.po
 const pose = q.get('pose'), secs = +(q.get('t') || 1.37);
 const S = { speed: pose === 'run' ? 6 : pose === 'walk' ? 2 : 0, state: ['hurt', 'winded', 'bow'].includes(pose) ? pose : 'idle', act: pose === 'tell' ? { kind: q.get('kind') || 'lunge', phase: 'tell', k: 0.9 } : pose === 'go' ? { kind: q.get('kind') || 'lunge', phase: 'go', k: 0.5 } : null, turn: 0, hop: 0, look: null };
 for (let i = 0; i < secs * 60; i++) list.forEach(m => m.animate(1 / 60, S));
-R.followSun(new THREE.Vector3()); R.warm();
+R.followSun(new THREE.Vector3()); R.prime();
 let n = 0; const loop = () => { if (q.get('live')) list.forEach(m => m.animate(1 / 60, S)); R.render(1 / 60); if (++n < 3 || q.get('live')) requestAnimationFrame(loop); else window.__ready = true; }; loop();

@@ -31,6 +31,8 @@ export class Stage {
     light(secs = 2) { const W = this.world, L = W ? landAt(W.you.x, W.you.z) : WORLD.lands[0], v = L === WORLD.lands[0], G = W?.guardian, own = v ? this.season : L.mood; this.fx.airCol = GROWTH_COLOURS[own].air; R.setMood(G ? G.kind.fight.mood : v && W?.quest?.mood ? W.quest.mood : own, secs); }
     /** Build every body before the first frame, so nobody walks in with a stutter. `step(k)` between them lets the page breathe. */
     async ready(tick) { for (let i = 0; i < LIST.length; i++) { bodyOf(LIST[i]); await tick?.((i + 1) / LIST.length); } }
+    /** Draw all of it once, and one of everybody, so that nothing is drawn for the first time in the middle of a fight. They are kept, unseen: a shader nobody uses any more is thrown away. */
+    prime() { const L = LIST.map(k => { const c = new Critter(k); c.root.position.set(WORLD.start.x || 0, 0, WORLD.start.z); return c; }); this.grass.update(_v.set(WORLD.start.x || 0, 0, WORLD.start.z)); R.prime(L.map(c => c.root)); this.kept = L; }
     enter(world) { for (const c of this.critters.values()) c.dispose(); this.critters.clear(); this.world = world; this.cam.fresh = true; this.cam.yaw = Math.PI; this.fx.you = world.you; this.wood.know(world.save, true); this.carried = []; this.growing = []; this.light(0); }
     of(b) { let c = this.critters.get(b); if (!c) { c = new Critter(b.kind); c.scale = b.size; this.scene.add(c.root); this.critters.set(b, c); } return c; }
     at(b, up = 0.6) { return { x: b.x, y: height(b.x, b.z) + b.y + up * b.size, z: b.z }; }
@@ -85,7 +87,7 @@ export class Stage {
 
     draw(dt, real, { foe = null, scene = null } = {}) {
         const W = this.world, Y = W.you, T = W.trial; this.camera.getWorldPosition(_eye); _f.setFromProjectionMatrix(_m.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
-        const reach = R.viewFar() + 8; for (const b of W.bodies) if (!this.critters.has(b) && Math.abs(b.x - Y.x) < reach && Math.abs(b.z - Y.z) < reach) this.of(b);      // whoever is near enough to be seen has a body
+        const reach = R.viewFar() + 8; let far = 0; for (const b of W.bodies) if (!this.critters.has(b) && Math.abs(b.x - Y.x) < reach && Math.abs(b.z - Y.z) < reach && (scene || this.cam.fresh || Math.max(Math.abs(b.x - Y.x), Math.abs(b.z - Y.z)) < 60 || !far++)) this.of(b);      // whoever is near enough to be seen has a body: of those far off, one more a frame
         for (const [b, c] of this.critters) if (Math.abs(b.x - Y.x) > reach + 40 || Math.abs(b.z - Y.z) > reach + 40) { c.dispose(); this.critters.delete(b); }
         for (const [b, c] of this.critters) {
             { const n = b.you || scene ? 1 : Math.min(1, Math.max(0, (Math.hypot(c.root.position.x - _eye.x, c.root.position.y + 0.4 * b.size - _eye.y, c.root.position.z - _eye.z) - 1.3 * b.size - b.r) / 1.1)); c.u.uFade.value = n; }

@@ -11,6 +11,8 @@
 //   struck    bell, drum, frame, rim, shaker, swell
 //
 // Pure: bake(name, hz, rate) → Float32Array. Baker.js calls it off the main thread; qa/unit.mjs holds it to pitch.
+// baking() is the same work in small pieces, a `yield` between them, for a page that is given no other thread: the
+// game does a couple of milliseconds of it a frame, and never waits.
 // ============================================================
 
 const TAU = Math.PI * 2;
@@ -18,34 +20,34 @@ const TAU = Math.PI * 2;
 const dice = s => () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
 
 /** In place, `n` a power of two. */
-function fft(re, im, inverse) {
+function* fft(re, im, inverse) {
     const n = re.length;
     for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
     for (let len = 2; len <= n; len <<= 1) {
         const a = TAU / len * (inverse ? 1 : -1), h = len >> 1, wr = new Float64Array(h), wi = new Float64Array(h);
         for (let k = 0; k < h; k++) { wr[k] = Math.cos(a * k); wi[k] = Math.sin(a * k); }
-        for (let i = 0; i < n; i += len) for (let k = 0; k < h; k++) { const u = i + k, v = u + h, x = re[v] * wr[k] - im[v] * wi[k], y = re[v] * wi[k] + im[v] * wr[k]; re[v] = re[u] - x; im[v] = im[u] - y; re[u] += x; im[u] += y; }
+        for (let i = 0, w = 0; i < n; i += len) { if ((w += len) > 8192) { w = 0; yield; } for (let k = 0; k < h; k++) { const u = i + k, v = u + h, x = re[v] * wr[k] - im[v] * wi[k], y = re[v] * wi[k] + im[v] * wr[k]; re[v] = re[u] - x; im[v] = im[u] - y; re[u] += x; im[u] += y; } }
     }
 }
 
 // `amp(n, hz)`: how loud harmonic n is. `cents`: how far apart the players are. `breath`: air in it.
-function held(hz, rate, { bits = 16, cents = 22, amp, breath = 0, seed = 7 }) {
+function* held(hz, rate, { bits = 16, cents = 22, amp, breath = 0, seed = 7 }) {
     const n = 1 << bits, re = new Float64Array(n), im = new Float64Array(n), r = dice(seed + Math.round(hz)), mag = new Float64Array(n / 2);
     for (let h = 1; h * hz < Math.min(rate * 0.45, 9000); h++) {
-        const a = amp(h, h * hz); if (a < 0.0004) continue;
+        yield; const a = amp(h, h * hz); if (a < 0.0004) continue;
         const f = h * hz, w = Math.max(1.2, (2 ** (cents / 1200) - 1) * f * h ** -0.15 / rate * n), c = f / rate * n;
         for (let i = Math.max(1, Math.floor(c - w * 4)); i <= Math.min(n / 2 - 1, c + w * 4); i++) { const x = (i - c) / w; mag[i] += a * Math.exp(-x * x) / Math.sqrt(w); }
     }
-    if (breath) for (let i = 1; i < n / 2; i++) { const f = i * rate / n; mag[i] += breath * 0.02 * Math.exp(-(((f - hz * 2.5) / (hz * 2.2)) ** 2)); }
-    for (let i = 1; i < n / 2; i++) { if (mag[i] < 1e-7) continue; const p = r() * TAU; re[i] = mag[i] * Math.cos(p); im[i] = mag[i] * Math.sin(p); re[n - i] = re[i]; im[n - i] = -im[i]; }
-    fft(re, im, true);
-    return level(Float32Array.from(re), 0.16);
+    yield; if (breath) for (let i = 1; i < n / 2; i++) { const f = i * rate / n; mag[i] += breath * 0.02 * Math.exp(-(((f - hz * 2.5) / (hz * 2.2)) ** 2)); }
+    for (let i = 1; i < n / 2; i++) { if (!(i & 8191)) yield; if (mag[i] < 1e-7) continue; const p = r() * TAU; re[i] = mag[i] * Math.cos(p); im[i] = mag[i] * Math.sin(p); re[n - i] = re[i]; im[n - i] = -im[i]; }
+    yield* fft(re, im, true); const out = Float32Array.from(re); yield;
+    return level(out, 0.16);
 }
 /** To the same loudness, every one of them. */
 function level(a, rms) { let e = 0; for (const x of a) e += x * x; const k = rms / Math.sqrt(e / a.length || 1); let top = 0; for (let i = 0; i < a.length; i++) { a[i] *= k; top = Math.max(top, Math.abs(a[i])); } if (top > 0.98) for (let i = 0; i < a.length; i++) a[i] *= 0.98 / top; return a; }
-function peak(a, to) { let top = 0; for (const x of a) top = Math.max(top, Math.abs(x)); for (let i = 0; i < a.length; i++) a[i] *= to / (top || 1); return a; }
+function* peak(a, to) { if (a.next) a = yield* a; yield; let top = 0; for (const x of a) top = Math.max(top, Math.abs(x)); for (let i = 0; i < a.length; i++) a[i] *= to / (top || 1); return a; }
 
-function plucked(hz, rate, { secs = 2.6, soft = 0.4, ring = 0.996, at = 0.18, body = [[190, 0.5], [410, 0.3]], seed = 3 }) {
+function* plucked(hz, rate, { secs = 2.6, soft = 0.4, ring = 0.996, at = 0.18, body = [[190, 0.5], [410, 0.3]], seed = 3 }) {
     const n = rate * secs | 0, out = new Float32Array(n), N = rate / hz, L = Math.floor(N - 0.5), frac = N - 0.5 - L, line = new Float32Array(L + 2), r = dice(seed + Math.round(hz)), damp = Math.pow(ring, 220 / hz);
     let lp = 0; for (let i = 0; i < L; i++) { lp += (1 - soft) * ((r() * 2 - 1) - lp); line[i] = lp; }
     // Plucked `at` along its length: what has a still point there is missing.
@@ -53,18 +55,19 @@ function plucked(hz, rate, { secs = 2.6, soft = 0.4, ring = 0.996, at = 0.18, bo
     let mid = 0; for (let i = 0; i < L; i++) mid += line[i] / L; for (let i = 0; i < L; i++) line[i] -= mid;          // no weight to one side: a string goes round where it hangs, and what doesn't is only pressure on the ear
     let p = 0, last = 0, ap = 0, apx = 0;
     for (let i = 0; i < n; i++) {
+        if (!(i & 8191)) yield;
         const x = line[p], y = 0.5 * (x + last) * damp; last = x;
         const k = (1 - frac) / (1 + frac), z = k * y + apx - k * ap; apx = y; ap = z;              // (the part of a sample that is left over, or it is out of tune)
         line[p] = z; p = (p + 1) % L; out[i] = x;
     }
-    for (const [f, q] of body) { const w = TAU * f / rate, R = 0.985, a1 = 2 * R * Math.cos(w), a2 = -R * R; let y1 = 0, y2 = 0; for (let i = 0; i < n; i++) { const y = out[i] * (1 - R) + a1 * y1 + a2 * y2; y2 = y1; y1 = y; out[i] += y * q; } }
+    for (const [f, q] of body) { yield; const w = TAU * f / rate, R = 0.985, a1 = 2 * R * Math.cos(w), a2 = -R * R; let y1 = 0, y2 = 0; for (let i = 0; i < n; i++) { const y = out[i] * (1 - R) + a1 * y1 + a2 * y2; y2 = y1; y1 = y; out[i] += y * q; } }
     for (let i = 0, x1 = 0, y1 = 0; i < n; i++) { const y = out[i] - x1 + 0.996 * y1; x1 = out[i]; y1 = y; out[i] = y; }
     const f = rate * 0.25 | 0; for (let i = 0; i < f; i++) out[n - 1 - i] *= i / f;
     for (let i = 0; i < 60; i++) out[i] *= i / 60;
-    return peak(out, 0.8);
+    return yield* peak(out, 0.8);
 }
 
-function struck(rate, secs, f) { const n = rate * secs | 0, out = new Float32Array(n), r = dice(11); for (let i = 0; i < n; i++) out[i] = f(i / rate, r); const e = Math.min(n, rate * 0.03 | 0); for (let i = 0; i < e; i++) out[n - 1 - i] *= i / e; return out; }
+function* struck(rate, secs, f) { const n = rate * secs | 0, out = new Float32Array(n), r = dice(11); for (let i = 0; i < n; i++) { if (!(i & 2047)) yield; out[i] = f(i / rate, r); } const e = Math.min(n, rate * 0.03 | 0); for (let i = 0; i < e; i++) out[n - 1 - i] *= i / e; return out; }
 /** A skin: its note falls as it settles; a slap of noise on the front. */
 const skin = (rate, secs, hi, lo, fall, decay, slap, over = 1.59) => { let ph = 0, ph2 = 0, l = 0; return peak(struck(rate, secs, (t, r) => { const f = lo + (hi - lo) * Math.exp(-t * fall); ph += TAU * f / rate; ph2 += TAU * f * over / rate; l += 0.25 * ((r() * 2 - 1) - l); return Math.sin(ph) * Math.exp(-t * decay) + 0.35 * Math.sin(ph2) * Math.exp(-t * decay * 2.2) + l * slap * Math.exp(-t * 60); }), 0.9); };
 
@@ -91,4 +94,5 @@ export const INSTRUMENTS = {
 };
 /** Everything `names` need: [{ name, hz }] to bake. */
 export const parts = names => names.flatMap(name => (INSTRUMENTS[name].at || [0]).map(hz => ({ name, hz })));
-export const bake = (name, hz, rate) => INSTRUMENTS[name].make(hz, rate);
+export const baking = (name, hz, rate) => INSTRUMENTS[name].make(hz, rate);
+export const bake = (name, hz, rate) => { const g = baking(name, hz, rate); for (;;) { const r = g.next(); if (r.done) return r.value; } };
