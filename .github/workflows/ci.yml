@@ -24,19 +24,20 @@ jobs:
         run: node qa/unit.mjs
       - name: The fights are fair
         run: node qa/balance.mjs 10
-  # The game itself, in a browser, at four sizes (qa/play.mjs). The pictures are kept with the run.
+  # The game itself, in a browser, at four sizes, in three parts (qa/play.mjs). The pictures are kept with the run.
   play:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      matrix: { size: [phone, wide, tablet, computer], part: [a, b] }
+      matrix: { size: [phone, wide, tablet, computer], part: [a, b, c] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm install --no-save playwright@1.56 && npx playwright install --with-deps --only-shell chromium
       - run: node qa/play.mjs ${{ matrix.size }} ${{ matrix.part }}
+        env: { SHOTS_IN_LOG: "${{ github.event.pull_request.draft && '1' || '' }}" }      # a draft's pictures are printed in the log too
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: 'shots-${{ matrix.size }}-${{ matrix.part }}', path: qa/shots/ }

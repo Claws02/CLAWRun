@@ -2,7 +2,7 @@
 export default {
     id: 'skirl', name: 'Skirl', el: 'air', temper: 'playful', plan: 'hop', you: true,
     says: 'All ears and hind legs. Hard to hit, hard to hold.',
-    stats: { heart: 62, might: 1.12, hide: 0.92, pace: 7.9 }, r: 0.42,
+    stats: { heart: 66, might: 1.12, hide: 0.95, pace: 7.9 }, r: 0.42,
     strike: 'kick', moves: ['galedart', 'whirl', 'pounce', 'screech'],
     gap: 5.2, every: 1.9, voice: { pitch: 520, rough: 0.15, long: 0.22 },
     body: {

@@ -17,7 +17,7 @@ const built = new Map();
 /** The body of a kind, made once and shared by all of them. */
 export function bodyOf(kind) {
     let b = built.get(kind.id);
-    if (!b) built.set(kind.id, b = sculpt(kind.body, { cells: kind.guardian ? 84 : quality.tier === 'mobile' ? 58 : 66 }));
+    if (!b) built.set(kind.id, b = sculpt(kind.body, { cells: kind.guardian ? 80 : kind.folk ? 52 : quality.tier === 'mobile' ? 58 : 66 }));
     return b;
 }
 const { sin, cos, max, min, abs, PI } = Math;
@@ -117,6 +117,9 @@ export class Critter {
         case 'lunge':
             if (!go && !after) { crouch(q); O.z -= 0.2 * q; O.rx -= 0.05 * q; this.r('neck', 0.5 * q); this.r('head', -0.3 * q + shake); this.rr('ear', 0.7 * q); this.r('tail1', -0.5 * q); O.rz += shake; } else { O.y += 0.12 * e * sin(clamp(a.k) * PI); O.rx += 0.06 * e; this.r('neck', 0.35 * e); this.r('head', -0.35 * e); this.rr('fore', -1.0 * e); this.rr('shin', 0.2 * e); this.rr('hind', 0.95 * e); this.r('jaw', 0.5 * e); O.s += 0.0; }
             break;
+        case 'leap':
+            if (!go && !after) { crouch(q * 1.25); O.rx -= 0.12 * q; this.r('neck', 0.35 * q); this.r('head', -0.3 * q + shake); this.rr('ear', 0.6 * q); O.s -= 0.1 * q; } else { const d = go ? smooth(clamp((a.k - 0.45) * 2)) : 1; O.rx += (go ? -0.5 + 0.95 * d : 0.1) * e; this.rr('fore', (-1.1 + 0.5 * d) * e); this.rr('hind', (0.9 - 1.5 * d) * e); this.rr('hock', 0.3 * e); this.rr('foot', 0.5 * (1 - d) * e); this.rr('ear', 0.7 * (1 - d) * e); this.rr('wing', 0, 0, 0.7 * e); if (after) O.s -= 0.14 * e; }
+            break;
         case 'burst':
             if (!go && !after) { crouch(q * 0.9); O.ry = -0.7 * q; this.r('head', 0.2 * q + shake); this.r('tail1', 0, 0.9 * q); O.s -= 0.07 * q; } else { O.ry = go ? -0.7 + smooth(clamp(a.k)) * (2 * PI + 0.7) : 0; O.y += 0.16 * e; this.r('tail1', 0, -0.9 * e); this.r('tail2', 0, -0.5 * e); O.s += 0.05 * e; this.rr('wing', 0, 0, 0.5 * e); }
             break;
@@ -135,7 +138,7 @@ export class Critter {
     face(dt, S, out) {
         const u = this.u, m = S.act && !out ? 1 : S.mood || 0;
         if ((this.blink -= dt) < -0.14) this.blink = 1.6 + (this.t * 7.3 % 3.4);
-        const want = out ? 0.86 : S.happy ? 0.9 : S.state === 'bow' ? 0.8 : S.state === 'hurt' ? 0.75 : this.blink < 0 ? 1 : 0;
+        const want = out ? 0.86 : S.grey > 0.5 && !S.act ? 0.45 : S.happy ? 0.9 : S.state === 'bow' ? 0.8 : S.state === 'hurt' ? 0.75 : this.blink < 0 ? 1 : 0;
         this.lid += (want - this.lid) * min(1, dt * 26); u.uLid.value = this.lid;
         u.uMood.value += (m - u.uMood.value) * min(1, dt * 9);
         const L = S.look || { x: sin(this.t * 0.7) * 0.4 * (sin(this.t * 0.31) > 0.3 ? 1 : 0), y: 0 };
@@ -144,7 +147,7 @@ export class Critter {
         if ((this.earT -= dt) < 0) this.earT = 1.5 + this.t * 3.1 % 3; const fl = max(0, 0.18 - this.earT) * 5; if (this.B.earL) { this.B.earL.rotation.z += sin(fl * 9) * 0.25 * fl; }
         u.uWarn.value += ((S.warn || 0) - u.uWarn.value) * min(1, dt * 20); u.uFlash.value = S.flash || 0;
         u.uGlow.value = out ? 0.25 : 0.85 + 0.15 * sin(this.t * 5.3) + (S.act ? 0.8 : 0);
-        if (S.tint) u.uTint.value.setHex(S.tint); u.uTintK.value += ((S.tint ? 0.7 : 0) - u.uTintK.value) * min(1, dt * 6);
+        if (S.tint) u.uTint.value.setHex(S.tint); u.uTintK.value += ((S.tint ? 0.7 : 0) - u.uTintK.value) * min(1, dt * 6); u.uGrey.value += ((S.grey || 0) * 0.85 - u.uGrey.value) * min(1, dt * 1.6);
     }
     dispose() { this.root.parent?.remove(this.root); this.mat.dispose(); this.mesh.skeleton.dispose(); }
 }

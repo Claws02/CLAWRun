@@ -19,5 +19,6 @@ export const STATUS = {
     soaked:  { name: 'Soaked',  css: '#5cc3ef', slow: 0.85 },
     burning: { name: 'Burning', css: '#ff7d43', hurt: 2.2 },       // damage a second, before strength
     rooted:  { name: 'Rooted',  css: '#c89a5a', slow: 0 },
+    chilled: { name: 'Chilled', css: '#cfe9ff', slow: 0.55 },
     dazed:   { name: 'Dazed',   css: '#ffe27a', slow: 0, helpless: true },
 };
