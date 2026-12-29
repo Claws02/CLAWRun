@@ -48,18 +48,18 @@ function speak(e) {
     screens.talk({ name: e.self ? 'You' : e.name || K.name, face: pics[K.id], lines: e.lines, done: after, line: i => sound.voice({ kind: K, size: 1, x: Y.x, z: Y.z }, i % 2 ? 'ask' : 'call', 0.24) });
 }
 /** Turn to somebody and put the two of you in the picture, with friends out of the way; or, with nobody, just you. */
-function face(who) {
+function face(who, low = 0) {
     const Y = world.you, tall = innerHeight > innerWidth; Y.vx = Y.vz = 0; Y.speed = 0; Y.want.x = Y.want.z = 0;
     if (!who) { const y0 = stage.cam.yaw; scene = () => ({ yaw: y0 + Math.sin(now() * 0.25) * 0.12, pitch: 0.2, dist: tall ? 6 : 5, x: Y.x, y: height(Y.x, Y.z) + (tall ? -0.2 : 0.1), z: Y.z }); return; }
     const a = Math.atan2(who.x - Y.x, who.z - Y.z), s = Math.sin(a), c = Math.cos(a), d = Math.hypot(who.x - Y.x, who.z - Y.z), k = who.size; Y.face = a; who.face = a + Math.PI; if (d > 3.4) { Y.x = who.x - s * 3; Y.z = who.z - c * 3; }
     world.pack.forEach((f, i) => { const m = i ? 1 : -1; f.vx = f.vz = 0; f.speed = 0; f.x = who.x + s * 2.2 + c * m * 2.6; f.z = who.z + c * 2.2 - s * m * 2.6; f.face = a + Math.PI; });
-    scene = () => ({ yaw: a + 0.75 + Math.sin(now() * 0.3) * 0.05, pitch: 0.2, dist: (tall ? 6.4 : 5) * (0.8 + 0.2 * k), x: (Y.x + who.x) / 2, y: height(who.x, who.z) + (tall ? -0.3 : 0.1), z: (Y.z + who.z) / 2 });
+    scene = () => ({ yaw: a + 0.75 + Math.sin(now() * 0.3) * 0.05, pitch: 0.2, dist: (tall ? 6.4 : 5) * (0.8 + 0.2 * k), x: (Y.x + who.x) / 2, y: height(who.x, who.z) + (tall ? -0.3 : 0.1) - low * (innerHeight < 520 ? 0.5 : 0.75), z: (Y.z + who.z) / 2 });
 }
 /** You went up to somebody at the den and asked. */
 function chat(who) {
     set('talk'); const b = who === 'nan' ? world.nan : world.mum; face(b); const line = i => sound.voice({ kind: b.kind, size: b.size, x: b.x, z: b.z }, i % 2 ? 'ask' : 'call', 0.24), says = (lines, done) => screens.talk({ name: who === 'nan' ? 'Nan Puddock' : 'Your mother', face: pics[b.kind.id], lines, line, done });
-    if (who === 'mum') return says(MOTHER.says, after); const save = world.save, menu = () => screens.nan({ face: pics.nan, save, done: after, tale: i => says(TALES[i].lines, () => { if (i === (save.told || 0)) { save.told = i + 1; sound.sting('friend'); keep(); } menu(); }), how: () => { scene = null; set('paused'); pack('guide'); },
-        next: () => { const N = world.quest.now, G = world.quest.goal(); says(N ? [`${G.say}. That's what's next.`, N.note, 'The arrow at the top knows the way. So does the map.'].filter(Boolean) : ['Whatever you like. The old ones are up for a rematch, and the year turns each time one bows.'], menu); } }); line(0); menu();
+    if (who === 'mum') return says(MOTHER.says, after); const save = world.save, menu = () => { face(b, 1); screens.nan({ face: pics.nan, save, done: after, tale: i => { face(b); says(TALES[i].lines, () => { if (i === (save.told || 0)) { save.told = i + 1; sound.sting('friend'); keep(); } menu(); }); }, how: () => { scene = null; set('paused'); pack('guide'); },
+        next: () => { face(b); const N = world.quest.now, G = world.quest.goal(); says(N ? [`${G.say}. That's what's next.`, N.note, 'The arrow at the top knows the way. So does the map.'].filter(Boolean) : ['Whatever you like. The old ones are up for a rematch, and the year turns each time one bows.'], menu); } }); }; line(0); menu();
 }
 function after() { scene = null; keep(); if (said.length) speak(said.shift()); else resume(); }
 
@@ -68,7 +68,8 @@ const on = {
     strike() { if (world.you.strike()) hud.pressed(-1); }, move(s) { hud.pressed(s); if (world.you.use(s)) world.save.seen.swipe = 1; },
     dodge(x, y) { const Y = world.you; let d; if (x !== undefined) d = turn(x, -y); else if (Math.hypot(world.input.x, world.input.z) > 0.2) d = world.input; else d = { x: -Math.sin(Y.face), z: -Math.cos(Y.face) }; Y.dodge(d.x, d.z); },
     look(x, y) { stage.cam.orbit(x, y); }, cry() { if (state === 'play') world.callOut(); }, pack() { pack(); },
-    win(down) { if (!world) return; if (down && state === 'play' && !world.trial) { if (world.near) world.approach(); else if (world.talker) { chat(world.talker); return; } } world.input.hold = down; },
+    talk() { if (state === 'play' && !world.trial && !world.near && world.talker) chat(world.talker); },
+    win(down) { if (!world) return; if (down && state === 'play' && !world.trial) { if (world.near) world.approach(); else if (input.keys.has('KeyE')) return on.talk(); } world.input.hold = down; },
     pause() { if (state === 'play') pause(); else screens.back(); },
 };
 /** A push on the screen, in the world's directions as the camera sees them. */
