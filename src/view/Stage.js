@@ -42,7 +42,7 @@ export class Stage {
         const F = this.fx, C = this.cam, b = e.who, you = this.world.you;
         switch (e.type) {
         case 'go': F.go(b, e.act, height(b.x, b.z)); if (b.kind.guardian) C.bump(0.35); break;
-        case 'hurt': { const p = this.at(b, 0.6), big = Math.min(2, 0.7 + e.amount / b.max * 5); if (!e.soft) { F.hit(p, e.el, e.combo || e.edge ? big * 1.5 : big); if (b.you) C.bump(0.28 + e.amount / b.max); else if (e.from?.you) { C.bump(e.strike ? 0.08 : 0.22 * big); this.stop = Math.max(this.stop, e.strike ? 0.03 : e.combo || e.edge ? 0.11 : 0.06); if (!e.strike) C.punch(e.combo || e.edge ? 1 : 0.45); } } break; }
+        case 'hurt': { const p = this.at(b, 0.6), big = Math.min(2, 0.7 + e.amount / b.max * 5); if (!e.soft) { F.hit(p, e.el, e.combo || e.edge ? big * 1.5 : big); if (b.you) C.bump(0.28 + e.amount / b.max); else if (e.from?.you) { C.bump(e.strike ? 0.08 : 0.22 * big); if (!e.strike) this.stop = Math.max(this.stop, e.combo || e.edge ? 0.09 : 0.045);          /* (a held breath on a move that lands; on every tap it read as a stutter) */ if (!e.strike) C.punch(e.combo || e.edge ? 1 : 0.45); } } break; }
         case 'slip': F.slip({ x: b.x, y: height(b.x, b.z), z: b.z }); if (b.you) { this.slowT = 0.34; C.punch(0.6); } break;
         case 'block': F.hit(this.at(b), 'plain', e.sharp ? 1.6 : 0.8); break;
         case 'steam': F.steam(this.at(b)); break;

@@ -26,7 +26,7 @@ After that the old ones are up for rematches, everybody in the world keeps up wi
 - The Guide (`src/data/guide.js`, `src/ui/Guide.js`) is always one press away, draws its tables from the game's own data so it can't go out of date, and counts everything there is to find.
 - Anything worth having is worth a moment: a level, a friend, a move and a gift each get the banner. Still when movement is turned down.
 - Nothing is said in a fight. It waits until it's over, and what's no longer worth saying by then isn't said. Over somebody's head a number or a word may float; that is part of the fight.
-- What is said takes no room of its own: a slip of two short lines where the quest line stands. One thing at a time.
+- What is said takes no room of its own: a slip where the quest line stands, a heading and two short lines at most. One thing at a time.
 - Your thumb decides where the stick is. It never moves by itself.
 
 ## The climb

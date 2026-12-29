@@ -107,7 +107,7 @@ export class Hud {
         case 'place': this.notices.add({ key: 'place', kind: 'note', rank: 0, secs: 1.8, keep: 4, icon: 'map', head: e.place.name }); break;
         case 'chapter': this.notices.add({ key: 'chapter', kind: 'chapter', rank: 3, secs: 2.8, small: `Chapter ${QUEST.indexOf(e.chapter) + 1}`, head: e.chapter.name }); break;
         case 'quest': this.goalWait = 0; if (e.fresh) { this.goal.classList.remove('new'); void this.goal.offsetWidth; this.goal.classList.add('new'); this.goalNote = e.step.note || ''; this.goalNoteT = 9; } break;
-        case 'stone': this.tell('The stone is awake', 'You wake here if you fall. Your map can bring you back.', 'stone', 4); break;
+        case 'stone': this.tell('The stone is awake', 'You\'ll wake here if you fall.', 'stone'); break;
         case 'rested': this.number(stage.at(W.you, 1.4), 'Mended', 'heal'); break;
         case 'berry': this.tell('A heartberry', `You're tougher for good. ${e.n} of ${BERRIES.length} found.`, 'heart'); break;
         case 'secondwind': this.number(stage.at(b, 1.4), 'Second wind!', 'good'); break;
@@ -134,6 +134,7 @@ export class Hud {
         set(this.pad, 'hide', !!T); set(this.dodge, 'hide', !!T && T.how !== 'playful'); const cr = (W.save.cry || 0) / FEEL.cry.full; set(this.cry, 'hide', !P.length || !!T); set(this.cry, '--k', cr.toFixed(2)); set(this.cry, '.full', cr >= 1);
         // The stick: where your thumb is, or where it could go.
         const s = input.stick; set(this.stick, 'hide', !input.touch || (!s && S.move > 0 && this.notices.now?.hint !== 'move')); if (input.touch) { const L = settings.leftHand ? innerWidth - 104 : 104; set(this.stick, '.rest', !s); set(this.stick, 'transform', s ? `translate(${s.x0}px,${s.y0}px)` : `translate(${L}px,${innerHeight - 112}px)`); set(this.knob, 'transform', s ? `translate(${(input.x * 46).toFixed(0)}px,${(-input.y * 46).toFixed(0)}px)` : 'none'); }
+        if (!this.coach.hidden && s && /push|flick/.test(this.coach.className)) this.coach.hidden = true;          // your own thumb is there now
         // Who you are up against.
         const near = W.bodies.filter(b => !b.tame && b.state !== 'gone' && !b.asleep && (W.foesNow?.includes(b) || (b.state === 'winded' && Y.dist(b) < 12) || (b.up && Y.dist(b) < 9))).slice(0, 6);
         this.foes.forEach((f, i) => { const b = near[i], big = b?.kind.guardian, p = b && !T && (big ? { x: innerWidth / 2, y: innerHeight > innerWidth && innerWidth <= 560 ? 132 : 2 } : stage.screen(stage.at(b, 1.35))); set(f.e, 'hide', !p); if (!p) return; if (f.who !== b || f.el !== b.el) { f.who = b; f.name.innerHTML = `<em style="--c:${ELEMENTS[b.el].css}">${icon(b.el, ELEMENTS[b.el].name)}</em>`; f.name.append(big ? b.kind.name : `${nm(b)} ${b.level}`); f.el = b.el; set(f.e, '.boss', !!big); }
