@@ -5,6 +5,8 @@
 // ============================================================
 import { el } from './Hud.js';
 import { icon } from './icons.js';
+import { guide } from './Guide.js';
+import { TALES, tales } from '../data/tales.js';
 import { wordmark } from './wordmark.js';
 import { settings, set } from './settings.js';
 import { sound } from '../audio/Sound.js';
@@ -32,10 +34,10 @@ export const screens = {
     loading() { const n = el('div', 'screen load', `${wordmark({ id: 'ld' })}<div class="bar"><i></i></div>`), i = n.querySelector('i'); i.style.transform = 'scaleX(0)'; i.style.transition = 'transform .2s'; root.replaceChildren(n); open = { id: 'loading' }; return k => { i.style.transform = `scaleX(${k})`; }; },
     oops(text, again) { const n = el('div', 'screen oops', '<h2>Something snapped</h2>'); const p = el('p'); p.textContent = text; n.append(p, btn('Start again', again, 'go')); root.replaceChildren(n); open = { id: 'oops' }; },
 
-    title({ save, go, fresh, options }) {
+    title({ save, go, fresh, options, how }) {
         const n = el('div', 'screen title', `<div>${wordmark()}<p class="line">You are the creature.</p></div>`), s = el('div', 'stack'), r = el('div', 'row2');
         if (save) { s.append(btn(`Go on as ${CREATURES[save.you.kind].name}`, go, 'go')); r.append(btn('Start over', b => { if (b.dataset.sure) fresh(); else { b.dataset.sure = 1; b.textContent = 'Lose this world? Yes'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'Start over'; }, 4000); } })); } else s.append(btn('Wake up', fresh, 'go'));
-        r.append(btn('Settings', options)); s.append(r); n.append(s); this.show('title', n);
+        r.append(btn('How to play', how), btn('Settings', options)); s.append(r); n.append(s); this.show('title', n);
     },
     choose({ at = 0, look, pick, back }) {
         const L = LIST.filter(c => c.you); let i = at; const n = el('div', 'screen choose', '<h2>Who are you?</h2><div class="who"></div>'), w = n.lastChild;
@@ -43,19 +45,27 @@ export const screens = {
         const step = d => { i = (i + d + L.length) % L.length; draw(); }; let x0 = null; n.addEventListener('pointerdown', e => { x0 = e.clientX; }); n.addEventListener('pointerup', e => { if (x0 !== null && Math.abs(e.clientX - x0) > 60) step(e.clientX < x0 ? 1 : -1); x0 = null; }); n.addEventListener('keydown', e => { if (e.code === 'ArrowLeft') step(-1); if (e.code === 'ArrowRight') step(1); });
         draw(); this.show('choose', n, { back });
     },
+    /** How everything works, on its own. */
+    guide({ back, save = null, keys = false }) { const n = el('div', 'screen veil'), s = el('div', 'sheet'), h = el('header', '', '<h2>How to play</h2>'); h.append(btn('Done', back, 'go')); s.append(h, guide({ save, keys })); n.append(s); this.show('guide', n, { back }); },
+    /** Nan, asked: her tales so far, what to do now, how things work. */
+    nan({ face, save, next, tale, how, done }) {
+        const n = el('div', 'screen talk still'), b = el('div', 'says', `<span class="mug"><img src="${face}" alt=""></span><h3>Nan Puddock</h3><p></p><div class="ask"></div>`), a = b.querySelector('.ask'), up = tales(save), new_ = (save.told || 0) < up; b.querySelector('p').textContent = new_ ? 'Sit down a minute. I\'ve remembered something.' : up < TALES.length ? 'Bring me another season and I\'ll tell you some more.' : 'That\'s all of it. The next bit\'s yours.';
+        if (new_) a.append(btn(`${icon('star')}Tell me: ${TALES[save.told || 0].name}`, () => tale(save.told || 0), 'go')); a.append(btn(`${icon('way')}What should I do now?`, next), btn(`${icon('swipe')}How do things work?`, how)); for (let i = Math.min(save.told || 0, up) - 1; i >= 0; i--) a.append(btn(`${icon('oak')}Again: ${TALES[i].name}`, () => tale(i))); a.append(btn('Goodbye', done)); n.append(b); this.show('nan', n, { back: done });
+    },
     /** Somebody says something: `lines` one at a time, a tap to go on. */
     talk({ name, face, lines, line, done }) {
         const n = el('div', 'screen talk'), b = el('div', 'says', `<span class="mug"><img src="${face}" alt=""></span><h3></h3><p></p><div class="foot"><span class="dots">${lines.map(() => '<i></i>').join('')}</span></div>`), p = b.querySelector('p'), dots = b.querySelectorAll('.dots i'); b.querySelector('h3').textContent = name; let i = -1, at = 0;
         const go = () => { if (performance.now() - at < 220) return; at = performance.now(); if (++i >= lines.length) return done(); p.textContent = lines[i]; dots.forEach((d, k) => d.classList.toggle('on', k <= i)); next.textContent = i === lines.length - 1 ? 'Go on' : 'Next'; say(`${name}: ${lines[i]}`); line?.(i); }, next = btn('Next', () => {}, 'go'); b.querySelector('.foot').append(next); n.append(b); n.addEventListener('click', go); n.addEventListener('keydown', e => { if (e.code === 'KeyE') go(); }); this.show('talk', n, { back: done }); next.focus({ preventScroll: true }); go();
     },
-    pause({ resume, pack, options, den, map, quit, busy }) {
-        const n = el('div', 'screen veil'), s = el('div', 'sheet'), c = el('div', 'stack'); s.append(el('h2', 'big', 'Paused')); s.firstChild.style.cssText = 'font-size:46px;text-align:center'; c.style.flexDirection = 'column'; const go = btn('Go on', resume, 'go'); c.append(go, btn('Map', map), btn('Your pack', pack), btn('Settings', options)); const d = btn('Back to the den', den); if (busy) d.hidden = true; c.append(d, btn('Leave the valley', quit)); s.append(c); n.append(s); this.show('pause', n, { back: resume });
+    pause({ resume, pack, options, den, map, how, quit, busy }) {
+        const n = el('div', 'screen veil'), s = el('div', 'sheet'), c = el('div', 'stack'); s.append(el('h2', 'big', 'Paused')); s.firstChild.style.cssText = 'font-size:46px;text-align:center'; c.style.flexDirection = 'column'; const go = btn('Go on', resume, 'go'); c.append(go, btn('Map', map), btn('Your pack', pack), btn('Guide', how), btn('Settings', options)); const d = btn('Back to the den', den); if (busy) d.hidden = true; c.append(d, btn('Leave the valley', quit)); s.append(c); n.append(s); this.show('pause', n, { back: resume });
     },
 
     // ---- your pack: friends, moves, the map ----------------------------------------------------------------------------------
     pack({ world, faces, done, tab = 'pack', changed, travel = null, keys = false }) {
         const save = world.save, n = el('div', 'screen veil'), s = el('div', 'sheet'), head = el('header'), tabs = el('div', 'tabs'), body = el('div'); tabs.setAttribute('role', 'tablist'); head.append(tabs, btn('Go on', done, 'go')); s.append(head, body); n.append(s); let pickFor = null, teach = null;
-        const T = { pack: ['Pack', friends], moves: ['Moves', moves], map: ['Map', map] }, tabE = {}; for (const [k, [name]] of Object.entries(T)) { const b = tabE[k] = btn(name, () => { teach = pickFor = null; go(k); }); b.setAttribute('role', 'tab'); tabs.append(b); }
+        const T = { pack: ['Pack', friends], moves: ['Moves', moves], map: ['Map', map], guide: ['Guide', b => b.append(guide({ save, keys }))] }, tabE = {}; for (const [k, [name]] of Object.entries(T)) { const b = tabE[k] = btn(name, () => { teach = pickFor = null; go(k); }); b.setAttribute('role', 'tab'); tabs.append(b); }
+        const c2 = id => body.querySelector(`[data-move="${id}"]`)?.classList.add('fresh');
         const go = k => { tab = k; for (const q in tabE) tabE[q].setAttribute('aria-selected', q === k); body.replaceChildren(); T[k][1](body); };
         const pic = k => `<img src="${faces[k]}" alt="">`;
         function friends(b) {
@@ -68,9 +78,9 @@ export const screens = {
             const m = el('div', 'cards'); m.style.cssText = 'margin-top:14px;grid-template-columns:repeat(auto-fill,minmax(104px,1fr))'; for (const c of LIST.filter(c => !c.folk)) { const met = save.met[c.id] || save.old.includes(c.id) || c.id === save.you.kind, e = el('div', '', `<span class="mug"><img src="${faces[c.id]}" alt="" style="${met ? '' : 'filter:brightness(0);opacity:.6'}"></span><div style="font:600 19px Grenze,serif">${met ? c.name : 'Not met'}</div>`); e.style.textAlign = 'center'; m.append(e); } b.append(m);
         }
         function moves(b) {
-            const c = el('div', 'card'), row = (id, extra) => { const m = MOVES[id], r = el('div', 'mrow', `<span class="ic" style="--c:${ELEMENTS[m.el].css}">${icon(m.icon)}</span><div><b>${m.name}</b><p></p></div><span class="dir"></span>`); r.querySelector('p').textContent = m.says; const x = r.lastChild; if (typeof extra === 'string') x.textContent = extra; else if (extra) x.append(extra); return r; };
+            const c = el('div', 'card'), row = (id, extra) => { const m = MOVES[id], r = el('div', 'mrow', `<span class="ic" style="--c:${ELEMENTS[m.el].css}">${icon(m.icon)}</span><div><b>${m.name}</b><p></p></div><span class="dir"></span>`); r.dataset.move = id; r.querySelector('p').textContent = m.says; const x = r.lastChild; if (typeof extra === 'string') x.textContent = extra; else if (extra) x.append(extra); return r; };
             if (teach && !pickFor) { c.append(el('h3', '', `What should ${teach.name || CREATURES[teach.kind].name} teach you?`)); for (const id of lessons(save, teach)) c.append(row(id, btn('Learn', () => { pickFor = id; go('moves'); }, 'go'))); b.append(c); return; }
-            if (pickFor) { c.append(el('h3', '', `Which way should ${MOVES[pickFor].name} go?`), el('p', 'dim', 'It takes the place of the move there now. You keep that one, and can change back here.')); save.you.moves.forEach((id, i) => c.append(row(id, btn(keys ? `${DIR[i][0].toUpperCase()}${DIR[i].slice(1)} arrow` : `Swipe ${DIR[i]}`, () => { if (teach) learn(save, teach, pickFor, i); else setMove(save, pickFor, i); teach = pickFor = null; changed('moves'); sound.sting('grew'); go('moves'); })))); b.append(c); return; }
+            if (pickFor) { c.append(el('h3', '', `Which way should ${MOVES[pickFor].name} go?`), el('p', 'dim', 'It takes the place of the move there now. You keep that one, and can change back here.')); save.you.moves.forEach((id, i) => c.append(row(id, btn(keys ? `${DIR[i][0].toUpperCase()}${DIR[i].slice(1)} arrow` : `Swipe ${DIR[i]}`, () => { const learned = pickFor; if (teach) { learn(save, teach, pickFor, i); changed('learned', pickFor); } else setMove(save, pickFor, i); teach = pickFor = null; changed('moves', learned); sound.sting('grew'); go('moves'); c2(learned); })))); b.append(c); return; }
             c.append(el('h3', '', 'What you do')); save.you.moves.forEach((id, i) => c.append(row(id, keys ? `${DIR[i][0].toUpperCase()}${DIR[i].slice(1)} arrow` : `Swipe ${DIR[i]}`))); b.append(c);
             const spare = save.you.known.filter(id => !save.you.moves.includes(id)); const k = el('div', 'card'); k.style.marginTop = '12px'; k.append(el('h3', '', spare.length ? 'What else you know' : 'Learning')); if (!spare.length) k.append(el('p', '', 'Win fights beside a friend and it will teach you one of its moves.')); for (const id of spare) k.append(row(id, btn('Use', () => { pickFor = id; go('moves'); }))); k.append(el('p', 'dim', 'Water puts out fire, fire eats air, air wears down earth, earth drinks water.')); b.append(k);
         }

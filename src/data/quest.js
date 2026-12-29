@@ -77,6 +77,6 @@ export const QUEST = [
             { id: 'last', kind: 'old', old: 'lull', say: 'Face the Lull on Skirl Downs', note: 'It has borrowed every season. Watch what colour it glows.', level: 31,
                 talk: { who: 'lull', lines: ['Oh.', 'I only wanted it to stay still for a while. Everything goes by so fast.', 'You could wake me too, sometimes. If you wouldn\'t mind.'] } },
         ],
-        after: { who: 'nan', lines: ['Listen. That\'s the wind. I\'d forgotten it did that.', 'The year\'s going round again, and you did that, with your ridiculous small feet.', 'Go and run about in it. The old ones will always want a rematch.'] } },
+        after: { who: 'nan', lines: ['Listen. That\'s the wind. I\'d forgotten it did that.', 'The year\'s going round again, and you did that, with your ridiculous small feet.', 'There\'s somebody by the oak who\'d like a word. Then go and run about in it. The old ones will always want a rematch.'] } },
 ];
 export const FREE = { say: 'Run where you like', note: 'The old ones are up for a rematch, and the year turns each time one bows.' };

@@ -18,8 +18,11 @@ import { Trial } from './trial.js';
 import { rng } from './rng.js';
 import { Quest, newQuest } from './quest.js';
 import { QUEST } from '../data/quest.js';
+import { MOTHER, TALES } from '../data/tales.js';
 import * as Land from './land.js';
 
+// Where friends rest at the den, clear of the way in.
+const SPOTS = [[-7.4, 60.2], [7.6, 58.8], [-9.2, 64.6], [9, 64.4], [-5.2, 56.4], [5.4, 55.6]];
 export class World {
     constructor({ save, seed = 1, peaceful = false }) {
         this.save = save; this.r = rng(seed); this.t = 0; this.events = []; this.bodies = []; this.bolts = []; this.zones = []; this.trial = null; this.input = { x: 0, z: 0, hold: false };
@@ -52,7 +55,18 @@ export class World {
     callPack() {
         for (const b of this.pack) this.remove(b);
         (this.save.with || []).forEach((uid, i) => { const f = this.save.pack.find(p => p.uid === uid); if (!f) return; const y = this.you, s = i ? 1 : -1, b = this.add({ kind: f.kind, level: f.level, side: 'pack', moves: f.moves, uid, name: f.name, k: f.size, ...this.stand(y.x + s * 1.8, y.z + 1.6) }); b.face = y.face; });
+        this.rest();
     }
+    /** The rest of them, at the den: some asleep, some not. And your mother, wherever she is. */
+    rest() {
+        for (const b of this.resters || []) this.remove(b); this.resters = [];
+        this.save.pack.filter(f => !(this.save.with || []).includes(f.uid)).slice(-SPOTS.length).forEach((f, i) => { const [x, z] = SPOTS[i], b = this.add({ kind: f.kind, level: f.level, side: 'folk', name: f.name, k: f.size, ...this.stand(x, z) }); b.fixed = true; b.face = angle(WORLD.den.x - x, WORLD.den.z - 4 - z) + (i % 2 ? 0.7 : -0.4); b.asleep = i % 3 === 1; b.hop = i; this.resters.push(b); });
+        if (this.peaceful) return; const at = this.save.lull ? MOTHER.home : MOTHER.asleep, m = this.mum = this.add({ kind: this.save.you.kind, level: 40, side: 'folk', name: 'Your mother', k: 1.25, x: at.x, z: at.z }); m.fixed = true; m.face = at.face; m.asleep = m.lulled = !this.save.lull; this.resters.push(m);
+    }
+    /** A heartberry you haven't found, near enough to see. */
+    get nearBerry() { const Y = this.you; return BERRIES.some(b => !this.save.berries.includes(b.id) && Math.hypot(b.x - Y.x, b.z - Y.z) < 15); }
+    /** Who you could talk to now: 'nan', 'mum', or null. */
+    get talker() { const Y = this.you; if (!Y.up || this.trial || this.fighting || this.peaceful) return null; if (Y.dist(this.nan) < 3.6) return 'nan'; return this.save.lull && this.mum && Y.dist(this.mum) < 3.8 ? 'mum' : null; }
 
     // ---- who is about --------------------------------------------------------------------------------------------
     /** How strong a creature whose home says `l` is today: once the story is over the whole world keeps up with you. */
@@ -92,6 +106,7 @@ export class World {
         const Y = this.you; if (!Y.up || this.trial) return;
         for (const s of STONES) { const dx = s.x - Y.x, dz = s.z - Y.z; if (dx * dx + dz * dz > 14) continue; const g = this.guards.get(s.id); if (this.save.stones.includes(s.id)) { if (this.save.last !== s.id) { this.save.last = s.id; } if (!this.fighting && Y.hp < Y.max && this.restedAt !== s.id) { this.restedAt = s.id; this.mendAll(); this.say('rested', { x: s.x, z: s.z, stone: s }); } } else if (!s.hold && !this.fighting && (!g || g.freed || !this.bodies.includes(g))) this.wakeStone(s.id); }
         if (this.fighting) this.restedAt = null;
+        if (!this.save.lull && !this.save.seen.mum && this.mum && Y.dist(this.mum) < 5 && !this.fighting) { this.save.seen.mum = 1; this.say('talk', { who: 'nan', self: 1, name: 'You', lines: MOTHER.found }); }
         for (const b of BERRIES) { if (this.save.berries.includes(b.id)) continue; const dx = b.x - Y.x, dz = b.z - Y.z; if (dx * dx + dz * dz > 2.6) continue; this.save.berries.push(b.id); Y.setLevel(Y.level); Y.hp = Y.max; this.say('berry', { x: b.x, z: b.z, id: b.id, n: this.save.berries.length }); }
     }
     mendAll() { for (const b of [this.you, ...this.pack]) { b.hp = b.max; b.breath = 100; } }
@@ -200,6 +215,7 @@ export class World {
     daze(o, secs, by) { if (o.kind.guardian) { secs = by === o ? secs * 1.6 : secs * 0.3; } if (o.dazeAgain > this.t) secs *= 0.4; o.dazeAgain = this.t + 4; if (secs < 0.15) return; o.status.dazed = Math.max(o.status.dazed, secs); if (o.act && o.act.phase !== 'after') { o.act = null; o.guard = null; } o.say('status', { status: 'dazed', secs }); }
     shove(o, from, k) { const d = Math.hypot(o.x - from.x, o.z - from.z) || 1, m = k / (o.kind.guardian ? 6 : 0.6 + 0.4 * o.size * (o.kind.r / 0.5)); o.vx += (o.x - from.x) / d * m; o.vz += (o.z - from.z) / d * m; }
     hurt(o, dmg, { from = null, el = 'plain', soft = false, low = 0, ...rest } = {}) {
+        if (o.side === 'folk') return 0;
         if (!o.up || o.asleep) return; if (o.you && from?.kind.guardian) dmg *= Math.max(0.6, 1 - 0.13 * (this.falls?.[from.kind.id] || 0));      // each time an old one beats you, the next try is a little gentler
         o.hp = Math.max(low, o.hp - dmg); o.calmT = 0; o.flash = soft ? 0.35 : 1;
         o.say('hurt', { amount: dmg, from, el, soft, y: 1.1 * o.size, ...rest });
@@ -243,7 +259,7 @@ export class World {
     }
     give(rec, body, xp) {
         rec.xp = (rec.xp || 0) + xp; let up = 0; while (rec.level < GROWTH.cap && rec.xp >= GROWTH.next(rec.level)) { rec.xp -= GROWTH.next(rec.level); rec.level++; up++; } if (!up || !body) return;
-        body.setLevel(rec.level); if (body.state !== 'winded') body.hp = Math.min(body.max, body.hp + body.max * 0.5); body.happy = 1.2; this.say('grew', { who: body, level: rec.level, up, you: body.you });
+        const was = { max: body.max, might: body.might, hide: body.hide }; body.setLevel(rec.level); if (body.state !== 'winded') body.hp = Math.min(body.max, body.hp + body.max * 0.5); body.happy = 1.2; this.say('grew', { who: body, level: rec.level, up, you: body.you, gain: { heart: Math.round(body.max - was.max), might: Math.round((body.might / was.might - 1) * 100), hide: Math.round((body.hide / was.hide - 1) * 100) } });
     }
     down(dt) {
         for (const o of [...this.bodies]) {
@@ -266,7 +282,7 @@ export class World {
     /** An old one has bowed: its season goes home, its gate opens, and it leaves you something. */
     bows(o) {
         const kind = o.kind.id, first = !this.save.old.includes(kind); this.remove(o); this.olds.delete(kind);
-        if (o === this.lull) { this.save.lull = true; this.lull = null; for (const g of this.ghosts) this.remove(g); this.ghosts = []; this.say('bowed', { kind, last: true }); return; }
+        if (o === this.lull) { this.save.lull = true; this.lull = null; this.rest(); for (const g of this.ghosts) this.remove(g); this.ghosts = []; this.say('bowed', { kind, last: true }); return; }
         if (first) { this.save.old.push(kind); this.ways(); this.say('bowed', { kind, gift: GIFTS[kind], way: WORLD.ways.find(w => w.opens === kind) || null }); return; }
         // Once the story is over, a rematch turns the year.
         this.save.season = (this.save.season || 0) + 1; for (const b of [...this.bodies]) if (!b.tame && !b.kind.guardian) this.remove(b); for (const n of this.nests) { n.body = null; n.wait = 0; } this.fill(true); this.say('season', { season: this.season, kind });
@@ -291,14 +307,14 @@ export class World {
         const f = { uid: (this.save.uid = (this.save.uid || 0) + 1), kind: o.kind.id, level: o.level, xp: 0, moves: o.moves.slice(), wins: 0, ...(o.name ? { name: o.name, size: o.k } : {}) }; this.save.pack.push(f);
         const with_ = this.save.with; const room = with_.length < 2; if (room) with_.push(f.uid);
         for (const n of this.nests) if (n.body === o) { n.body = null; n.wait = FEEL.respawn * 1.5; }
-        if (room) { o.side = 'pack'; o.uid = f.uid; o.state = 'idle'; o.brain = {}; o.heartK = 1; o.guards = false; o.sent = false; o.setLevel(o.level); o.hp = o.max; o.happy = 2.4; } else { this.remove(o); }
+        if (room) { o.side = 'pack'; o.uid = f.uid; o.state = 'idle'; o.brain = {}; o.heartK = 1; o.guards = false; o.sent = false; o.setLevel(o.level); o.hp = o.max; o.happy = 2.4; } else { this.remove(o); this.rest(); }
         this.say('trialend', { won, who: o, friend: f, room });
     }
 }
 
 // ---- a save ---------------------------------------------------------------------------------------------------------------
 export const SAVE_V = 1;
-export const newSave = kind => ({ v: SAVE_V, you: { kind, level: 1, xp: 0, moves: CREATURES[kind].moves.slice(), known: [] }, pack: [], with: [], met: {}, season: 0, cry: 0, uid: 0, at: null, seen: {}, played: 0, quest: newQuest(), stones: [], old: [], berries: [], last: null, lull: false });
+export const newSave = kind => ({ v: SAVE_V, you: { kind, level: 1, xp: 0, moves: CREATURES[kind].moves.slice(), known: [] }, pack: [], with: [], met: {}, season: 0, cry: 0, uid: 0, at: null, seen: {}, played: 0, quest: newQuest(), stones: [], old: [], berries: [], last: null, lull: false, told: 0 });
 /** A save from storage, made safe: unknown creatures and moves dropped, numbers in range. Null if there is nothing to keep. */
 export function mendSave(s) {
     if (!s || s.v !== SAVE_V || !CREATURES[s.you?.kind]) return null;
@@ -308,7 +324,7 @@ export function mendSave(s) {
     n.with = (s.with || []).filter(u => n.pack.some(p => p.uid === u)).slice(0, 2); for (const k in s.met || {}) if (CREATURES[k]) n.met[k] = { beat: +s.met[k].beat || 0, joined: +s.met[k].joined || 0 };
     n.season = Math.max(0, Math.floor(+s.season || 0)); n.cry = Math.min(100, Math.max(0, +s.cry || 0)); n.uid = Math.max(+s.uid || 0, ...n.pack.map(p => p.uid), 0); n.seen = { ...(s.seen || {}) }; n.played = +s.played || 0;
     // The story. A world from before there was one (no quest in it) starts at the beginning, or past Old Snarl if that is already done.
-    const list = (a, okay) => [...new Set(Array.isArray(a) ? a : [])].filter(okay); n.stones = list(s.stones, x => STONE[x]); n.old = list(s.old, x => GIFTS[x]); n.berries = list(s.berries, x => BERRIES.some(b => b.id === x)); n.last = n.stones.includes(s.last) ? s.last : null; n.lull = !!s.lull;
+    const list = (a, okay) => [...new Set(Array.isArray(a) ? a : [])].filter(okay); n.stones = list(s.stones, x => STONE[x]); n.old = list(s.old, x => GIFTS[x]); n.berries = list(s.berries, x => BERRIES.some(b => b.id === x)); n.last = n.stones.includes(s.last) ? s.last : null; n.lull = !!s.lull; n.told = Math.min(TALES.length, Math.max(0, s.told | 0));
     const q = s.quest; if (q && Number.isInteger(q.c) && q.c >= 0 && q.c <= QUEST.length) { n.quest = { c: q.c, s: Math.min(Math.max(0, q.s | 0), (QUEST[q.c]?.steps.length || 1) - 1), n: Math.max(0, q.n | 0), got: list(q.got, x => Number.isInteger(x) && x >= 0 && x < 9), heard: Math.min(q.c, Number.isInteger(q.heard) ? q.heard : -1) }; }
     else if (n.season > 0) { n.old = ['oldsnarl']; n.stones = LAND.valley.stones.map(x => x.id); n.last = 'snarl'; n.season = 0; n.quest = { ...newQuest(), c: 1 }; }
     Land.openWays(WORLD.ways.filter(w => n.old.includes(w.opens)).map(w => w.id));

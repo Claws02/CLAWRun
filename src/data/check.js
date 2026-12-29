@@ -10,6 +10,8 @@ import { TEMPERS } from './tempers.js';
 import { WORLD, HOMES, STONES, BERRIES, PLACES, STONE, LAND } from './lands.js';
 import { QUEST } from './quest.js';
 import { GIFTS } from './feel.js';
+import { TALES, MOTHER } from './tales.js';
+import { GUIDE } from './guide.js';
 import { LIST, CREATURES } from '../creatures/index.js';
 import * as Land from '../sim/land.js';
 
@@ -58,5 +60,10 @@ export function check({ creatures = LIST, moves = MOVES } = {}) {
     for (const C of QUEST) { if (!LAND[C.land]) say(`chapter ${C.id}`, 'is in no land'); for (const t of [C.talk, C.after]) if (t) line(`chapter ${C.id}`, t);
         for (const N of C.steps) { const w = `step ${C.id}/${N.id}`; if (!N.say || N.say.length > 52) say(w, 'needs a line to say, under 52 letters'); if (!(N.level >= last)) say(w, `is for level ${N.level}, but the one before was for ${last}`); last = N.level; if (N.talk) line(w, N.talk);
             if (N.kind === 'stone' && !STONE[N.stone]) say(w, `there is no stone "${N.stone}"`); if (N.kind === 'old' && !CREATURES[N.old]?.guardian) say(w, `"${N.old}" is not an old one`); if (['beat', 'join', 'reach', 'hold'].includes(N.kind)) { if (!N.at) say(w, 'needs a place (at)'); else dry(w, N.at); } if (['track', 'gather'].includes(N.kind)) { if (!(N.points?.length > 1)) say(w, 'needs points'); else N.points.forEach(p => dry(w, p)); } if (N.who && !CREATURES[N.who]) say(w, `"${N.who}" is not a creature`); for (const v of N.waves || []) for (const [k] of v) if (!CREATURES[k]) say(w, `a wave has "${k}" in it, which is not a creature`); } }
+    // ---- what Nan tells, and the guide
+    if (TALES.length !== WORLD.lands.length + 2) say('the tales', `there are ${TALES.length}; one to start with, one for each old one and one for the end makes ${WORLD.lands.length + 2}`);
+    for (const t of [...TALES, { name: 'your mother', lines: [...MOTHER.found, ...MOTHER.says] }]) { if (!t.name || t.name.length > 28) say('the tales', `"${t.name}" needs a name of up to 28 letters`); for (const q of t.lines) if (q.length > 125) say(`the tale "${t.name}"`, `a line is ${q.length} letters; keep it under 125: ${q.slice(0, 30)}…`); }
+    for (const [k, p] of [['asleep', MOTHER.asleep], ['home', MOTHER.home]]) dry(`your mother, ${k},`, p);
+    const ids = new Set(); for (const g of GUIDE) { const w = `the guide's "${g.id}"`; if (ids.has(g.id)) say(w, 'is there twice'); ids.add(g.id); if (!g.name || !g.icon) say(w, 'needs a name and an icon'); if (!g.says && !(g.touch && g.keys)) say(w, 'needs says, or both touch and keys'); for (const t of [g.says, g.touch, g.keys]) if (t?.length > 215) say(w, `is ${t.length} letters; keep it under 215`); if (g.show && !['ring', 'pairs', 'tempers', 'gifts'].includes(g.show)) say(w, `shows "${g.show}", which is not a picture we have`); }
     return bad;
 }
