@@ -1,8 +1,10 @@
 // ============================================================
 // GRASS — tufts, ferns, reeds and flowers round you, that part as you run through
 // ============================================================
-// From ELEMENTAL's Grass.js: a square patch that travels with you; each tuft has its own spot in the world, and spots left behind come round
-// again in front, so nothing pops where you look and the count never grows. One draw call a kind.
+// Laid in squares of ground, a few each way round you. A square is laid once and stays as it is while you run through it; when you come to
+// the edge of one, the row left behind is laid again in front, one square a frame, out where the tufts are still too small to see. What you
+// can't see isn't drawn. How small a tuft is that far off is worked out by the graphics chip. Until 2026-12-29 all of it was one piece, worked
+// out and sent again each time you had gone half a metre: 288 KB, about every fourth frame of a run.
 // ============================================================
 import { THREE } from '../engine/lib.js';
 import { dress, seeded, wind } from '../engine/Kit.js';
@@ -13,23 +15,31 @@ import { GROWTH_COLOURS } from '../data/moods.js';
 import { noise2 } from '../sim/rng.js';
 
 class Patch {
-    constructor(scene, geo, { step, side, grow }) {
-        Object.assign(this, { step, n: side, grow }); const N = side * side;
-        this.mat = dress(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { sway: 'blade', tile: false, key: '-grass', also: sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);'); sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', 'transformed *= smoothstep(1.4, 3.4, distance(cameraPosition, (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz));      // never in front of your eyes\n#include <project_vertex>'); } });
-        this.mesh = new THREE.InstancedMesh(geo, this.mat, N); this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; scene.add(this.mesh);
-        this.at = new Int32Array(N * 2).fill(1 << 30); this.k = new Float32Array(N); this.y = new Float32Array(N); this.o = new THREE.Object3D(); this.c = new THREE.Color();
+    /** `step`: metres between spots; `cells`: spots along a square; `out`: squares each way round the one you're in. */
+    constructor(scene, geo, { step, cells, out, grow }) {
+        const M = this.size = step * cells, R = (out - 0.05) * M, n = out * 2 + 1; Object.assign(this, { step, cells, out, n, grow, todo: 0 });
+        this.mat = dress(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { sway: 'blade', tile: false, key: '-grass' + out + '-' + M.toFixed(1), also: sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);'); sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', `vec3 tuftAt = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+transformed *= smoothstep(1.4, 3.4, distance(cameraPosition, tuftAt)) * clamp((${R.toFixed(2)} - distance(uHero.xz, tuftAt.xz)) / 5.0, 0.0, 1.0);      // never in front of your eyes, and smaller the further off
+#include <project_vertex>`); } });
+        this.squares = Array.from({ length: n * n }, () => { const m = new THREE.InstancedMesh(geo, this.mat, cells * cells); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cells * cells * 3), 3); m.receiveShadow = true; m.count = 0; m.visible = false; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(), M); scene.add(m); return { m, i: 1e9, j: 1e9 }; });
+        this.o = new THREE.Object3D(); this.c = new THREE.Color();
     }
-    reset() { this.at.fill(1 << 30); this.ci = null; }
-    update(p) {
-        const S = this.step, n = this.n, ci = Math.round(p.x / S), cj = Math.round(p.z / S), R = n * S / 2; if (ci === this.ci && cj === this.cj) return; this.ci = ci; this.cj = cj;
-        const O = this.o, half = n >> 1, thin = quality.fx ?? 1, C = this.mesh.instanceColor.array;
-        for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {
-            const s = a * n + b, i = ci - half + ((a - ci + half) % n + n) % n, j = cj - half + ((b - cj + half) % n + n) % n, r1 = seeded(i * 12.9 + j * 78.2), r2 = seeded(i * 39.3 + j * 11.1), x = (i + r1 - 0.5) * S, z = (j + r2 - 0.5) * S;
-            if (this.at[s * 2] !== i || this.at[s * 2 + 1] !== j) { this.at[s * 2] = i; this.at[s * 2 + 1] = j; this.k[s] = this.grow(x, z, r1, r2, seeded(i * 5.7 + j * 3.3), this.c); this.y[s] = Land.height(x, z); if (this.k[s]) this.c.toArray(C, s * 3); }
-            const k = this.k[s] * Math.min(1, Math.max(0, (R - Math.hypot(x - p.x, z - p.z)) / 5)) * (r2 < thin ? 1 : 0);
-            if (k > 0.02) { O.position.set(x, this.y[s] - 0.03, z); O.rotation.set(0, r1 * 6.28, 0); O.scale.set(k * 1.5, k, k * 1.5); } else { O.position.set(x, -80, z); O.scale.setScalar(0.0001); } O.updateMatrix(); this.mesh.setMatrixAt(s, O.matrix);
+    reset() { for (const q of this.squares) q.i = 1e9; this.i = null; }
+    /** Lay a square of ground: only what grows there, so the rest costs nothing. */
+    lay(q, i, j) {
+        const { step: S, cells: N, o: O, c } = this, m = q.m, y0 = Land.height(i * this.size, j * this.size); let n = 0, lo = y0, hi = y0; q.i = i; q.j = j;
+        for (let a = 0; a < N; a++) for (let b = 0; b < N; b++) {
+            const u = i * N + a - (N >> 1), v = j * N + b - (N >> 1), r1 = seeded(u * 12.9 + v * 78.2), r2 = seeded(u * 39.3 + v * 11.1), x = (u + r1 - 0.5) * S, z = (v + r2 - 0.5) * S, k = this.grow(x, z, r1, r2, seeded(u * 5.7 + v * 3.3), c); if (k < 0.02) continue;
+            const y = Land.height(x, z); lo = Math.min(lo, y); hi = Math.max(hi, y); O.position.set(x, y - 0.03, z); O.rotation.set(0, r1 * 6.28, 0); O.scale.set(k * 1.5, k, k * 1.5); O.updateMatrix(); m.setMatrixAt(n, O.matrix); m.setColorAt(n++, c);
         }
-        this.mesh.instanceMatrix.needsUpdate = this.mesh.instanceColor.needsUpdate = true;
+        m.count = n; m.visible = n > 0; m.boundingSphere.center.set(i * this.size, (lo + hi) / 2, j * this.size); m.boundingSphere.radius = Math.hypot(this.size * 0.75, (hi - lo) / 2 + 1.5); if (!n) return;
+        for (const [A, w] of [[m.instanceMatrix, 16], [m.instanceColor, 3]]) { A.clearUpdateRanges(); A.addUpdateRange(0, n * w); A.needsUpdate = true; }
+    }
+    /** → true if it laid one. */
+    update(p) {
+        const n = this.n, i = Math.round(p.x / this.size), j = Math.round(p.z / this.size), jump = this.i === null || this.i === undefined || Math.abs(i - this.i) > 1 || Math.abs(j - this.j) > 1; if (!jump && i === this.i && j === this.j && !this.todo) return false; this.i = i; this.j = j; this.todo = 0;
+        let best = null, near = 1e9; for (let a = -this.out; a <= this.out; a++) for (let b = -this.out; b <= this.out; b++) { const u = i + a, v = j + b, q = this.squares[(u % n + n) % n * n + (v % n + n) % n]; if (q.i === u && q.j === v) continue; if (jump) { this.lay(q, u, v); continue; } this.todo++; const d = Math.hypot(u * this.size - p.x, v * this.size - p.z); if (d < near) { near = d; best = [q, u, v]; } }
+        if (!best) return jump; this.lay(...best); this.todo--; return true;
     }
 }
 const V = WORLD.lands[0], D = WORLD.den, bare = (x, z) => Land.path(x, z) < 1.7 || Math.hypot(x - D.x, z - D.z) < 5 || WORLD.lands.some(l => Math.abs(x - l.ring.x) < l.ring.r && Math.hypot(x - l.ring.x, z - l.ring.z) < l.ring.r - 1);
@@ -42,11 +52,11 @@ export class Grass {
     constructor(scene) {
         const hi = quality.tier === 'high'; this.valley = GROWTH_COLOURS.spring; const G = p => p.land === V ? this.valley : GROWTH_COLOURS[p.land.mood];
         const tall = (x, z) => 0.5 + noise2(x * 0.08, z * 0.08, 61) * 0.9;
-        this.blades = new Patch(scene, tuft(), { step: 0.46, side: hi ? 84 : 56, grow: (x, z, r1, r2, r3, c) => {
+        this.blades = new Patch(scene, tuft(), { step: 0.46, cells: 14, out: hi ? 3 : 2, grow: (x, z, r1, r2, r3, c) => {
             if (bare(x, z)) return 0; const p = Land.place(x, z); if (under(x, z) > -0.12) return 0; const B = BEARS[p.ground], ash = p.ground === 'ash'; let k = B[0]; if (k < 0.5 && !ash) k *= noise2(x * 0.13, z * 0.13, 66) * 2.4; if (r3 > k) return 0;
             c.setHex(ash ? 0x8a6a4c : G(p).grass[Math.floor(r2 * 3)]); if (p.ground === 'moss') c.multiplyScalar(0.72); c.multiplyScalar(0.8 + 0.2 * r3); return 0.36 * B[1] * tall(x, z) * (0.7 + r1 * 0.6) * (p.open && B[0] > 0.5 ? 1.1 : 1); } });
-        this.blooms = new Patch(scene, flower(), { step: 1.1, side: hi ? 34 : 24, grow: (x, z, r1, r2, r3, c) => { if (bare(x, z)) return 0; const p = Land.place(x, z); if (r3 > BEARS[p.ground][2] || noise2(x * 0.11, z * 0.11, 70) < (p.open ? 0.5 : 0.62) || under(x, z) > -0.2) return 0; c.setHex(G(p).flowers[Math.floor((noise2(x * 0.05, z * 0.05, 90) * 0.7 + r2 * 0.3) * 3.99)]); return 0.6 + r1 * 0.35; } });
-        this.ferns = new Patch(scene, fern(), { step: 1.5, side: hi ? 34 : 24, grow: (x, z, r1, r2, r3, c) => {
+        this.blooms = new Patch(scene, flower(), { step: 1.1, cells: 6, out: hi ? 3 : 2, grow: (x, z, r1, r2, r3, c) => { if (bare(x, z)) return 0; const p = Land.place(x, z); if (r3 > BEARS[p.ground][2] || noise2(x * 0.11, z * 0.11, 70) < (p.open ? 0.5 : 0.62) || under(x, z) > -0.2) return 0; c.setHex(G(p).flowers[Math.floor((noise2(x * 0.05, z * 0.05, 90) * 0.7 + r2 * 0.3) * 3.99)]); return 0.6 + r1 * 0.35; } });
+        this.ferns = new Patch(scene, fern(), { step: 1.5, cells: 6, out: hi ? 3 : 2, grow: (x, z, r1, r2, r3, c) => {
             if (bare(x, z)) return 0; const p = Land.place(x, z), w = under(x, z), g = G(p);
             if (w > -0.35 && w < 0.35 && p.land.id !== 'noon' && p.land.id !== 'rime') { c.setHex(p.land === V ? 0x8aa050 : 0xb89a48); return r3 < (p.land === V ? 0.6 : 0.24) ? 1.5 + r1 * 0.5 : 0; } if (w > -0.3) return 0; const t = noise2(x * 0.1, z * 0.1, 80); if (t < (p.fern || p.roots ? 0.48 : 0.62) || r3 > 0.75 * BEARS[p.ground][3]) return 0; c.setHex((g[p.roots ? 'snarl' : 'oak'] || g.grass)[Math.floor(r2 * 3)]); return 0.62 + r1 * 0.4; } });
     }

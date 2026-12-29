@@ -87,6 +87,7 @@ export class World {
 
     step(dt) {
         this.t += dt; const Y = this.you;
+        for (const L of [this.bodies, this.bolts]) for (const b of L) { b.ox = b.x; b.oy = b.y; b.oz = b.z; b.oface = b.face; }
         if (Y.up && !this.trial) { Y.want.x = this.input.x; Y.want.z = this.input.z; } else if (!this.trial) { Y.want.x = Y.want.z = 0; }
         if (this.trial) this.trial.step(dt, this.input);
         for (const b of [...this.bodies]) {
@@ -100,6 +101,14 @@ export class World {
         const F = this.bodies.filter(b => !b.tame && b.up && b.brain.mode === 'fight' && b.dist(Y) < FEEL.leash); if (F.length && !this.fighting) { this.say('fight', { with: F[0] }); } if (!F.length && this.fighting) { this.winded_ = false; this.say('calm'); } this.fighting = F.length > 0; this.foesNow = F;
         const P = Land.place(Y.x, Y.z); if (P !== this.placeNow) { const was = this.placeNow; this.placeNow = P; this.say('place', { place: P, land: P.land, newLand: was?.land !== P.land }); }
         if (!this.peaceful) { this.touch(); this.quest.step(dt); }
+    }
+    /**
+     * `f()` with everybody drawn where they are between two steps, `k` of the way from the last to this one. The world moves in even steps and
+     * a screen shows it when it likes: some pictures would get no step and the next one two, which is a judder. Somebody put somewhere else is just there.
+     */
+    between(k, f) {
+        const L = []; for (const S of [this.bodies, this.bolts]) for (const b of S) { const dx = b.x - b.ox, dy = b.y - b.oy, dz = b.z - b.oz; if (!(dx * dx + dy * dy + dz * dz < 4)) continue; L.push(b); b.tx = b.x; b.ty = b.y; b.tz = b.z; b.tface = b.face; b.x = b.ox + dx * k; b.y = b.oy + dy * k; b.z = b.oz + dz * k; if (b.face !== undefined) b.face = b.oface + turnTo(b.oface, b.face) * k; }
+        try { return f(); } finally { for (const b of L) { b.x = b.tx; b.y = b.ty; b.z = b.tz; b.face = b.tface; } }
     }
     /** What you come up to: wakestones and heartberries. */
     touch() {

@@ -7,7 +7,9 @@ Last audit: 2026-12-28, `game_audit.py`: 0 FAIL / 0 WARN / 3 ACCEPTED
 
 ## Budgets
 - Target: 60 fps on iPhone 15 with Old Snarl awake and two friends
-- Pixel ratio cap: 2; phones start at 1.5 and drop toward 0.85 when frames run long (`src/engine/Pace.js`)
+- Pixel ratio cap: 2; phones start at 1.5 and drop toward 0.85 when frames run long (`src/engine/Pace.js`), without the canvas changing size
+- In play: no shader, buffer or texture made, and less than 110 KB sent in a frame (`qa/frames.mjs`)
+- A note takes under 7.5% of a phone's screen, a banner under 13%, and neither shows in a fight (`qa/play.mjs`)
 - Draw calls < 240, triangles < 1.3 million, in the fights with the old ones (checked in `qa/play.mjs`)
 - Payload: about 1.5 MB before compression, no picture or sound files
 - Particles: 2,200 at most, pooled
@@ -33,7 +35,7 @@ Last audit: 2026-12-28, `game_audit.py`: 0 FAIL / 0 WARN / 3 ACCEPTED
 | V6 text size | pass | 16 px or more, checked in `qa/play.mjs` |
 | A1 audio on iPhone | to do on iPhone | unlocks on pointerup, touchend, click, key |
 | A3 visual cues for sounds | pass | every warning is drawn on the ground |
-| P5 60 fps on device | to do on iPhone | |
+| P5 60 fps on device | to do on iPhone | causes of stutter measured and removed on a counting graphics card (`docs/LOG.md`, 2026-12-29); the phone itself is still to be tried |
 | P7 heap flat after 10 min | to do | |
 | X8 leaderboard | n/a | |
 | L1 credits complete | pass | `CREDITS.md` |

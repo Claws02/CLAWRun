@@ -4,6 +4,7 @@
 // States: loading → title → choose → play ⇄ (paused | pack | talk | year | ending), settings over title or pause. The world only moves in `play`.
 // ============================================================
 import * as R from './engine/Renderer.js';
+import { Beat } from './engine/Beat.js';
 import { Stage, faces } from './view/Stage.js';
 import { World, newSave } from './sim/world.js';
 import { height, pathX } from './sim/land.js';
@@ -90,16 +91,16 @@ function advance(dt) {
     if (said.length && (hush -= dt) <= 0 && !world.trial) speak(said.shift());
 }
 function frame(t) {
-    requestAnimationFrame(frame); if (!world || lost) return; const real = last ? Math.min(0.25, (t - last) / 1000) : 1 / 60; last = t; const dt = Math.min(0.05, real);
+    requestAnimationFrame(frame); if (!world || lost) return; const real = last ? Math.min(0.25, (t - last) / 1000) : 1 / 60; last = t; const dt = Math.min(0.05, beat.take(real));
     try {
-        if (state === 'play') { input.read(); scale = stage.pace(dt); world.save.played = (world.save.played || 0) + dt; advance(dt); if ((keepT += dt) > 12) { keepT = 0; keep(); } } else if (scene && state !== 'talk') { world.step(Math.min(1 / 60, dt)); world.events.length = 0; scale = 1; }
-        const moving = state === 'play' || scene; stage.draw(moving ? dt * scale : 0, moving ? dt : 0, { foe: foe(), scene: scene?.() }); if (state === 'play') hud.update(dt, stage, input);
-        sound.update(dt, { world: scene && state !== 'talk' ? null : world, yaw: stage.cam.yaw, menu: state !== 'play' }); if (state === 'play') R.adapt(real); shown++;
+        if (state === 'play') { input.read(); scale = stage.pace(dt); world.save.played = (world.save.played || 0) + dt; advance(dt); if ((keepT += dt) > 12 && !world.fighting) { keepT = 0; keep(); } } else if (scene && state !== 'talk') { world.step(Math.min(1 / 60, dt)); world.events.length = 0; scale = 1; }
+        const moving = state === 'play' || scene, show = () => { stage.draw(moving ? dt * scale : 0, moving ? dt : 0, { foe: foe(), scene: scene?.() }); if (state === 'play') hud.update(dt, stage, input); }; if (state === 'play') world.between(owed / FEEL.step, show); else show();
+        sound.update(dt, { world: scene && state !== 'talk' ? null : world, yaw: stage.cam.yaw, menu: state !== 'play' }); if (state === 'play') R.adapt(real, world.fighting); shown++;
     } catch (e) { fail(e); }
 }
 /** Who the camera should keep in the picture. */
 function foe() { if (state !== 'play' && !world.fighting) return null; const Y = world.you, L = world.foesNow || []; let b = null, d = 17; for (const o of L) { const q = Y.dist(o) - (o === watched ? 3 : 0); if (q < d) { d = q; b = o; } } return watched = b; }
-let watched = null, lost = false, failed = false;
+let watched = null, lost = false, failed = false; const beat = new Beat();
 
 // ---- when things go wrong ----------------------------------------------------------------------------------------------------------
 function fail(e) { console.error(e); window.__errors.push(String(e?.stack || e)); if (failed) return; failed = true; try { keep(); } catch (x) { /* nothing to keep */ } set('oops'); world = null; screens.oops('Your world is kept. Starting again should put it right.', () => location.reload()); }
@@ -112,7 +113,7 @@ async function start() {
     const bar = screens.loading(), breathe = () => new Promise(r => setTimeout(r, 0)); await Promise.race([document.fonts?.ready, new Promise(r => setTimeout(r, 1500))]); bar(0.08); await breathe();
     stage = new Stage(canvas); if (Q.get('picture')) settings.picture = Q.get('picture'); if (settings.picture !== 'auto') R.setQuality(settings.picture); bar(0.3); await breathe();
     await stage.ready(async k => { bar(0.3 + 0.45 * k); await breathe(); }); pics = faces(); bar(0.85); await breathe();
-    hud = new Hud(document.getElementById('hud'), pics, on); input = new Input(canvas, on, (x, y) => hud.petalAt(x, y)); world = null; show('burrl'); R.warm(); bar(1); await breathe(); title(); requestAnimationFrame(frame);
+    hud = new Hud(document.getElementById('hud'), pics, on); input = new Input(canvas, on, (x, y) => hud.petalAt(x, y)); world = null; show('burrl'); bar(0.92); await breathe(); stage.prime(); bar(1); await breathe(); title(); requestAnimationFrame(frame);
 }
 start().catch(e => { const no = !document.createElement('canvas').getContext('webgl2'); if (no) screens.oops('This browser can\'t draw the valley. It needs WebGL 2: try a newer browser.', () => location.reload()); else fail(e); });
 // For the tests (qa/), and for whoever builds: nothing in the game reads this.

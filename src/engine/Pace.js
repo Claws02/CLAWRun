@@ -34,8 +34,8 @@ export class Pace {
     set({ ratio, min, max, level = 0, floor = 0, last = 3 }) {
         Object.assign(this, { ratio, min, max, level, floor, last, goal: PACE.goal, ema: PACE.goal, over: 0, under: 0, wait: PACE.up * 2, bad: null, badT: 0, tried: null, since: 1e9, held: 0, again: PACE.again, was: null });
     }
-    /** A frame took `t` s. → true when the picture should change. */
-    frame(t) {
+    /** A frame took `t` s. → true when the picture should change. `busy` (a fight): only ever down, so nothing is tried on you in the middle of one. */
+    frame(t, busy = false) {
         if (!(t > 0)) return false;
         const long = t > PACE.hitch, alone = long && !this.long;
         this.long = long; if (alone) return false;
@@ -47,7 +47,7 @@ export class Pace {
             if (this.held > this.again || this.ema < 0.025) { this.goal = PACE.goal; this.over = 0; if (this.held > this.again) this.again *= 2; }
         }
         this.over = this.ema > this.goal * PACE.slow ? this.over + t : 0;
-        this.under = this.ema < this.goal * PACE.fast ? this.under + t : 0;
+        this.under = this.ema < this.goal * PACE.fast && !busy ? this.under + t : 0;
         if (this.over > PACE.down) { this.over = 0; return this._down(); }
         if (this.tried && this.since > PACE.sure) { if (this._over(this.bad)) { this.bad = null; this.wait = PACE.up * 2; } this.tried = null; }
         if (this.under > PACE.up && this.goal === PACE.goal) { this.under = 0; return this._up(); }

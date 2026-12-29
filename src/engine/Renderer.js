@@ -8,6 +8,11 @@
 // size), then the resolution ADAPTS (adapt()): when frames run long (a big
 // fire, a crowded town) it renders fewer pixels, a step at a time, and goes
 // back up when things are calm. Sharpness is what a busy moment can spare.
+//
+// Nothing is made or made anew while you play: the canvas, every texture drawn
+// into and the shadows keep their size (Post.js says how fewer pixels are drawn
+// all the same), and prime() draws everything there is once, behind the loading
+// screen. qa/frames.mjs counts, and fails if a frame of play makes anything.
 // ============================================================
 
 import { THREE } from './lib.js';
@@ -19,12 +24,12 @@ import { MOODS } from '../data/moods.js';
 
 let renderer, scene, camera, sun, sunTarget, hemi, sky, post;
 let mood = null;              // { from, to, t, dur } while a change of light is under way
-export const quality = { tier: 'high', pixelRatio: 1, shadowSize: 1024, maxRatio: 1, minRatio: 1, adaptive: true, level: 0, fx: 1, viewK: 1, post: true };
+export const quality = { tier: 'high', canvas: 1, pixelRatio: 1, shadowSize: 1024, maxRatio: 1, minRatio: 1, adaptive: true, level: 0, fx: 1, viewK: 1, post: true };
 // The QUALITY LADDER, taken in turn with the resolution (Pace.js) when frames run long. Level 0 is everything.
-//   1  shadows drawn every other frame
-//   2  shadows every third frame, a smaller shadow map, three-quarters of the flames
-//   3  shadows every fourth frame, half the flames, no glow or grade (engine/Post.js)
-export const LEVELS = [{ shadowEvery: 1, shadowSize: 1, fx: 1 }, { shadowEvery: 2, shadowSize: 1, fx: 1 }, { shadowEvery: 3, shadowSize: 0.75, fx: 0.75 }, { shadowEvery: 4, shadowSize: 0.5, fx: 0.5 }];
+//   1  three-quarters of the flames
+//   2  shadows every other frame (never less: your own would trail behind you)
+//   3  half the flames, no glow or grade (engine/Post.js)
+export const LEVELS = [{ shadowEvery: 1, fx: 1 }, { shadowEvery: 1, fx: 0.75 }, { shadowEvery: 2, fx: 0.75 }, { shadowEvery: 2, fx: 0.5 }];
 const _pace = new Pace({ ratio: 1, min: 1, max: 1 });          // which of it this device can hold
 
 export function init(canvas) {
@@ -34,6 +39,7 @@ export function init(canvas) {
     const dpr = window.devicePixelRatio || 1;
     quality.maxRatio = Math.min(dpr, 2);
     quality.pixelRatio = mobile ? Math.min(dpr, 1.5) : quality.maxRatio;
+    quality.canvas = quality.maxRatio;           // the canvas itself: it stays
     quality.minRatio = Math.min(quality.pixelRatio, mobile ? 0.85 : Math.max(0.6, quality.maxRatio * 0.5));
     quality.shadowSize = mobile ? 1024 : 2048;
     quality.viewK = mobile ? 0.85 : 1;           // phones see a little less far (the fog closes in to match)
@@ -41,8 +47,9 @@ export function init(canvas) {
     _frameNo = 0;
     _pace.set(_limits());
 
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(quality.pixelRatio);
+    // The scene's edges are smoothed in the target it is drawn to (Post.js); the canvas only ever gets the finished picture.
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(quality.canvas);
     renderer.setSize(innerWidth, innerHeight);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;    // r180+ removed PCFSoft; PCF is now the soft one
@@ -220,11 +227,13 @@ export function updateMood(dt) {
     if (mood.t >= mood.dur) mood = null;
 }
 
-/** Keep the sun's shadow box centred on what matters. */
+/** Keep the sun's shadow box centred on what matters. It moves by whole dots of the shadow map, or the edge of every shadow would crawl as you walk. */
 export function followSun(p) {
-    sun.position.copy(p).add(_dir);
-    sunTarget.position.copy(p);
+    const dot = (sun.shadow.camera.right - sun.shadow.camera.left) / sun.shadow.mapSize.x, z = _z.copy(_dir).normalize(), x = _x.set(0, 1, 0).cross(z).normalize(), y = _y.crossVectors(z, x), a = x.dot(p), b = y.dot(p);
+    sunTarget.position.copy(p).addScaledVector(x, Math.round(a / dot) * dot - a).addScaledVector(y, Math.round(b / dot) * dot - b);
+    sun.position.copy(sunTarget.position).add(_dir);
 }
+const _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3();
 
 /** Let the GPU go (the editor's Play mode starts and stops the game). */
 export function dispose() {
@@ -242,23 +251,15 @@ export function render(dt = 0) {
     wind.time.value += dt;
     if (_frameNo++ % LEVELS[quality.level].shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
     renderer.info.reset();
-    const finish = quality.post && quality.level < LEVELS.length - 1;
-    renderer.setRenderTarget(finish ? post.target() : null);
+    renderer.setRenderTarget(post.target(quality.pixelRatio / quality.canvas));
     renderer.render(scene, camera);
-    if (finish) post.render(camera, air.dir.value, air.sun.value);
+    post.render(camera, air.dir.value, air.sun.value, !quality.post || quality.level === LEVELS.length - 1);
     Post.tick(dt);
 }
 
 function _setLevel(n) {
     quality.level = n;
-    const L = LEVELS[n];
-    quality.fx = L.fx;
-    const size = Math.round(quality.shadowSize * L.shadowSize);
-    if (sun.shadow.mapSize.x !== size) {
-        sun.shadow.mapSize.set(size, size);
-        sun.shadow.map?.dispose();
-        sun.shadow.map = null;                       // three makes a new one at the new size
-    }
+    quality.fx = LEVELS[n].fx;
     renderer.shadowMap.needsUpdate = true;
 }
 
@@ -270,30 +271,35 @@ export function setQuality(mode) {
     quality.minRatio = Math.min(quality.maxRatio, mode === 'battery' ? 0.7 : quality.tier === 'mobile' ? 0.85 : Math.max(0.6, quality.maxRatio * 0.5));
     quality.pixelRatio = mode === 'auto' && quality.tier === 'mobile' ? Math.min(quality.maxRatio, 1.5) : quality.maxRatio;
     if (quality.soft && mode === 'auto') quality.pixelRatio = quality.minRatio = Math.min(quality.minRatio, 0.6);
+    quality.canvas = quality.soft && mode === 'auto' ? quality.pixelRatio : quality.maxRatio;
     quality.floor = mode === 'battery' ? 2 : 0;                    // the best rung of the ladder it may climb back to
     quality.post = mode === 'high' || (mode !== 'battery' && !quality.soft);
     _setLevel(quality.floor);
     _pace.set(_limits());
-    renderer.setPixelRatio(quality.pixelRatio); renderer.setSize(innerWidth, innerHeight);
+    renderer.setPixelRatio(quality.canvas); renderer.setSize(innerWidth, innerHeight);          // (you are in a menu: the one time it may)
 }
 
-/** Compile every material in the scene (and `extra` ones the effects will use) now, while loading, not mid-fight. */
-export function warm(extra = []) {
-    const holder = new THREE.Group();
-    const geo = new THREE.BoxGeometry(0.01, 0.01, 0.01);
-    for (const m of new Set(extra)) holder.add(m.isSpriteMaterial ? new THREE.Sprite(m) : new THREE.Mesh(geo, m));
-    holder.position.copy(camera.position).add(new THREE.Vector3(0, 0, -2).applyQuaternion(camera.quaternion));
-    scene.add(holder);
-    try { renderer.compile(scene, camera); } catch (e) { /* compiling ahead is an optimisation only */ }
-    scene.remove(holder);
-    geo.dispose();
+/**
+ * Draw everything there is, once, now, behind the loading screen: what is hidden, what is out of sight, every pass and
+ * `extra` (somebody of every kind). A phone finishes a material's shader, and takes a shape in, the first time each is
+ * drawn; left to happen in play, that is a stutter when a fight starts or a place comes into view.
+ */
+export function prime(extra = []) {
+    const put = [], keep = (o, k, v) => { if (o[k] !== v) { put.push([o, k, o[k]]); o[k] = v; } };
+    for (const o of extra) scene.add(o);
+    scene.traverse(o => { keep(o, 'visible', true); keep(o, 'frustumCulled', false); if (o.isInstancedMesh && !o.count) keep(o, 'count', 1); const g = o.geometry; if (g?.isInstancedBufferGeometry && !g.instanceCount) keep(g, 'instanceCount', 1); if (g && g.drawRange.count === 0) keep(g.drawRange, 'count', 3); });
+    try { renderer.compile(scene, camera); } catch (e) { /* drawing does it too */ }
+    renderer.shadowMap.needsUpdate = true; renderer.setRenderTarget(post.target()); renderer.render(scene, camera); post.lit = true;
+    post.render(camera, air.dir.value, air.sun.value, true); post.render(camera, air.dir.value, air.sun.value);
+    for (const [o, k, v] of put.reverse()) o[k] = v;
+    for (const o of extra) scene.remove(o);
 }
 
-/** Hold the frame rate (Pace.js): call once a frame with the real (unclamped) frame time. */
-export function adapt(frameSecs) {
-    if (!quality.adaptive || !renderer || !_pace.frame(frameSecs)) return;
+/** Hold the frame rate (Pace.js): call once a frame with the real (unclamped) frame time. `busy`: no moment to try for a better picture. */
+export function adapt(frameSecs, busy = false) {
+    if (!quality.adaptive || !renderer || !_pace.frame(frameSecs, busy)) return;
     if (_pace.level !== quality.level) _setLevel(_pace.level);
-    if (_pace.ratio !== quality.pixelRatio) { quality.pixelRatio = _pace.ratio; renderer.setPixelRatio(quality.pixelRatio); }     // sizes the canvas too
+    quality.pixelRatio = _pace.ratio;            // how much of the target is drawn on, from the next frame: nothing is made anew
 }
 const _limits = () => ({ ratio: quality.pixelRatio, min: quality.minRatio, max: quality.maxRatio, level: quality.level, floor: quality.floor || 0, last: LEVELS.length - 1 });
 export function info() { return renderer.info.render; }

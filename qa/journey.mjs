@@ -38,7 +38,7 @@ export function journey({ kind = 'burrl', seed = 1, skill = 0.6, log = null, max
         }
         w.step(DT); const E = w.events.splice(0);
         for (const e of E) { if (e.type === 'fight') row.fights++; if (e.type === 'youdown') row.falls++; if (e.type === 'secondwind') row.winds++; if (e.type === 'beaten' || e.type === 'guardian') { row.beat++; row.foes.push(e.who.level - Y.level); if (e.who.name || e.who.kind.guardian) row.vs = Y.level; } if (e.type === 'stepdone') { row.t = t - row.t0; row.to = Y.level; row.pack = w.pack.map(f => f.level); if (log) log(row); open(); way = null; } if (e.type === 'home') way = null; seen.add(e.type); }
-        if ((still += DT) > 20) { still = 0; if (!w.fighting && !w.trial && Y.up && Math.hypot(at.x - Y.x, at.z - Y.z) < 1.5 && Y.hp > Y.max * 0.6) { if (++stuck > 4) { rows.stuck = `stood still at ${Y.x.toFixed(0)}, ${Y.z.toFixed(0)} on ${row.id}`; break; } way = null; const a = b.r() * 6.28; Y.x += Math.sin(a); Y.z += Math.cos(a); } else stuck = 0; at = { x: Y.x, z: Y.z }; }
+        if ((still += DT) > 20) { still = 0; if (!w.fighting && !w.trial && Y.up && Math.hypot(at.x - Y.x, at.z - Y.z) < 1.5 && Y.hp > Y.max * 0.6) { if (++stuck > 4) { rows.stuck = `stood still at ${Y.x.toFixed(0)}, ${Y.z.toFixed(0)} on ${row.id}`; break; } way = null; const a = b.r() * 6.28; Y.x += Math.sin(a) * stuck; Y.z += Math.cos(a) * stuck;          /* (as anybody would: a step back, then a longer one) */ } else stuck = 0; at = { x: Y.x, z: Y.z }; }
         if (row && t - row.t0 > 1500) { rows.stuck = `${row.id} took over 25 minutes`; break; }
     }
     rows.pop(); rows.t = t; rows.over = w.quest.over; rows.world = w; rows.seen = seen; return rows;

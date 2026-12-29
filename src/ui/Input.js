@@ -1,7 +1,7 @@
 // ============================================================
 // INPUT — two thumbs, or a keyboard and mouse, turned into what you do
 // ============================================================
-//   left half    push: walk or run · flick: dodge that way
+//   left half    press anywhere: the stick is there, and stays there · push: walk or run · flick: dodge that way
 //   right half   tap: strike · swipe up, right, down, left: moves 0 1 2 3 (or tap a petal) · slow drag: look round
 //   keys         WASD walk (Shift: softly) · J or click: strike · arrow keys: the four moves · Space: dodge · E: win over (hold) · Q: pack call · Tab: your pack · Esc: pause
 // ============================================================
@@ -17,7 +17,7 @@ export class Input {
         });
         el.addEventListener('pointermove', e => {
             const s = this.stick, a = this.act;
-            if (s && e.pointerId === s.id) { s.x = e.clientX; s.y = e.clientY; const dx = s.x - s.x0, dy = s.y - s.y0, d = Math.hypot(dx, dy); if (d > REACH && e.timeStamp - s.t > FLICK) { s.x0 = s.x - dx / d * REACH; s.y0 = s.y - dy / d * REACH; } }
+            if (s && e.pointerId === s.id) { s.x = e.clientX; s.y = e.clientY; }          // where you pressed is the middle of the stick until you let go, however far your thumb wanders
             if (a && e.pointerId === a.id) { const dx = e.clientX - a.x0, dy = e.clientY - a.y0, d = Math.hypot(dx, dy); if (a.mode === 'look' || (a.look && d > 3)) { a.mode = 'look'; this.on.look(-(e.clientX - a.x) * 0.0065, (e.clientY - a.y) * 0.004); } else if (!a.mode && d > SWIPE && e.timeStamp - a.t < FLICK + 60) { a.mode = 'done'; this.on.move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : dy < 0 ? 0 : 2); } else if (!a.mode && d > 9 && e.timeStamp - a.t > FLICK + 60) a.mode = 'look'; a.x = e.clientX; a.y = e.clientY; }
         });
         const up = e => {

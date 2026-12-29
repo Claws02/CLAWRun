@@ -8,7 +8,7 @@ import { height, around } from '../sim/land.js';
 import { settings } from '../ui/settings.js';
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), _p = new THREE.Vector3();
 export class Camera {
-    constructor(cam) { this.cam = cam; this.yaw = Math.PI; this.pitch = 0.3; this.dist = 7; this.mine = 0; this.at = new THREE.Vector3(); this.shake = 0; this.t = 0; this.fresh = true; this.zoom = 1; this.kick = 0; }
+    constructor(cam) { this.cam = cam; this.yaw = Math.PI; this.pitch = 0.3; this.dist = 7; this.mine = 0; this.at = new THREE.Vector3(); this.shake = 0; this.t = 0; this.fresh = true; this.zoom = 1; this.kick = 0; this.pull = this.go = this.hid = 0; }
     /** Look round by hand: radians. */
     orbit(dx, dy) { this.yaw = wrap(this.yaw + dx); this.pitch = Math.min(1.1, Math.max(0.05, this.pitch + dy)); this.mine = 2.6; }
     bump(k) { if (!settings.calm) this.shake = Math.min(1, this.shake + k); }
@@ -21,11 +21,13 @@ export class Camera {
         else if (you.speed > 1) { const go = Math.atan2(you.vx, you.vz), off = wrap(go - this.yaw); yaw = Math.abs(off) > 2.4 ? this.yaw : this.yaw + off; rate = 1.25 * Math.min(1, you.speed / 5) * Math.abs(Math.sin(off)); }
         if (scene) { yaw = scene.yaw; pitch = scene.pitch; dist = scene.dist; rate = 1.6; tx = scene.x ?? tx; ty = scene.y ?? ty; tz = scene.z ?? tz; this.mine = 0; }
         if (!this.mine) { this.yaw = wrap(this.yaw + wrap(yaw - this.yaw) * (1 - Math.exp(-rate * dt))); this.pitch = damp(this.pitch, pitch, 1.8, dt); }
-        this.dist = damp(this.dist, dist * this.zoom, 2.6, dt); const k = this.fresh ? 1e3 : o ? 5 : 9; this.at.x = damp(this.at.x, tx, k, dt); this.at.y = damp(this.at.y, ty, k * 0.7, dt); this.at.z = damp(this.at.z, tz, k, dt); if (this.fresh) { this.dist = dist; this.fresh = false; }
-        // A trunk in the way: come in front of it.
+        this.dist = damp(this.dist, dist * this.zoom, 2.6, dt); const k = this.fresh ? 1e3 : o ? 5 : 9; this.at.x = damp(this.at.x, tx, k, dt); this.at.y = damp(this.at.y, ty, k * 0.7, dt); this.at.z = damp(this.at.z, tz, k, dt); const cut = this.fresh; if (cut) { this.dist = dist; this.go = this.hid = this.pull = 0; this.fresh = false; }
+        // A trunk in the way: come in front of it, if it stays there, and gently. One you only run past goes by as trees do: until 2026-12-29 the
+        // camera leapt in for each, six metres in a tenth of a second.
         let D = this.dist; const s = Math.sin(this.yaw), c = Math.cos(this.yaw), ch = Math.cos(this.pitch), sh = Math.sin(this.pitch);
         for (const p of around(this.at.x, this.at.z, 3)) { if (!p.r || p.t === 'rock') continue; const dx = p.x - this.at.x, dz = p.z - this.at.z, along = -(dx * s + dz * c), side = Math.abs(dx * c - dz * s); if (along > 1.6 && along < D * ch + 0.4 && side < p.r + 0.35) D = Math.min(D, Math.max(2.6, (along - p.r - 0.4) / ch)); }
-        this.real = this.real === undefined ? D : damp(this.real, D, D < this.real ? 14 : 3, dt); D = this.real;
+        const by = this.dist - D; this.hid = by > 0.3 ? Math.min(0.6, this.hid + dt) : Math.max(0, this.hid - dt * 2);
+        this.go = damp(this.go, Math.max(-5, Math.min(7, ((this.hid > 0.35 ? by : 0) - this.pull) * 3)), 9, dt); this.pull = cut ? 0 : Math.max(0, this.pull + this.go * dt); D = this.real = this.dist - this.pull;
         _p.set(this.at.x - s * ch * D, this.at.y + sh * D, this.at.z - c * ch * D); _p.y = Math.max(_p.y, height(_p.x, _p.z) + 0.7);
         this.shake = Math.max(0, this.shake - dt * 2.4); this.kick = damp(this.kick, 0, 9, dt); const q = this.shake ** 2 * 0.42, T = this.t * 31; _p.x += Math.sin(T * 1.1) * q; _p.y += Math.sin(T * 1.7 + 1) * q; _p.z += Math.sin(T * 1.3 + 2) * q;
         this.cam.position.copy(_p); this.cam.lookAt(this.at.x, this.at.y + (tall ? 0.1 : 0.35), this.at.z); this.cam.rotation.z += Math.sin(T * 0.9) * q * 0.06;
