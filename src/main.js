@@ -53,7 +53,7 @@ function face(who, low = 0) {
     if (!who) { const y0 = stage.cam.yaw; scene = () => ({ yaw: y0 + Math.sin(now() * 0.25) * 0.12, pitch: 0.2, dist: tall ? 6 : 5, x: Y.x, y: height(Y.x, Y.z) + (tall ? -0.2 : innerHeight < 520 ? -0.5 : 0.1), z: Y.z }); return; }
     const a = Math.atan2(who.x - Y.x, who.z - Y.z), s = Math.sin(a), c = Math.cos(a), d = Math.hypot(who.x - Y.x, who.z - Y.z), k = who.size; Y.face = a; who.face = a + Math.PI; if (d > 3.4) { Y.x = who.x - s * 3; Y.z = who.z - c * 3; }
     world.pack.forEach((f, i) => { const m = i ? 1 : -1; f.vx = f.vz = 0; f.speed = 0; f.x = who.x + s * 2.2 + c * m * 2.6; f.z = who.z + c * 2.2 - s * m * 2.6; f.face = a + Math.PI; });
-    scene = () => ({ yaw: a + 0.75 + Math.sin(now() * 0.3) * 0.05, pitch: 0.2, dist: (tall ? 6.4 : 5) * (0.8 + 0.2 * k), x: (Y.x + who.x) / 2, y: height(who.x, who.z) + (tall ? -0.3 : 0.1) - (innerHeight < 520 ? 0.55 : low * 0.75), z: (Y.z + who.z) / 2 });
+    scene = () => ({ yaw: a + 0.75 + Math.sin(now() * 0.3) * 0.05, pitch: 0.34, dist: (tall ? 6.4 : 5) * (0.8 + 0.2 * k), x: (Y.x + who.x) / 2, y: height(who.x, who.z) + (tall ? -0.3 : 0.1) - (innerHeight < 520 ? 0.55 : low * 0.75), z: (Y.z + who.z) / 2 });
 }
 /** You went up to somebody at the den and asked. */
 function chat(who) {
