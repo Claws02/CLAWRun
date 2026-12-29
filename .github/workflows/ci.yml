@@ -37,7 +37,7 @@ jobs:
         with: { node-version: 22 }
       - run: npm install --no-save playwright@1.56 && npx playwright install --with-deps --only-shell chromium
       - run: node qa/play.mjs ${{ matrix.size }} ${{ matrix.part }}
-        env: { SHOTS_IN_LOG: '1' }
+        env: { SHOTS_IN_LOG: "${{ github.event.pull_request.draft && '1' || '' }}" }      # a draft's pictures are printed in the log too
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: 'shots-${{ matrix.size }}-${{ matrix.part }}', path: qa/shots/ }
