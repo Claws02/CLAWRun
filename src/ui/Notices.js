@@ -30,7 +30,7 @@ export class Notices {
         const had = this.now; for (const n of this.list) n.age += dt; this.list = this.list.filter(n => !(n.age > n.keep));
         if (busy) { this.rest = NOTICE.quiet; if (had) { this.now = null; if (this.up < NOTICE.least && !(had.keep < 20)) this.list.unshift(had); } return !!had; }
         if (had) { this.up += dt; if ((this.left -= dt) > 0) return false; this.now = null; this.rest = NOTICE.gap; return true; }
-        if ((this.rest -= dt) > 0) return false; const i = this.list.findIndex(n => !(n.age < n.after)); if (i < 0) return false;
-        this.now = this.list.splice(i, 1)[0]; this.left = this.now.secs; this.up = 0; return true;
+        if ((this.rest -= dt) > 0 || !this.list.length || this.list[0].age < this.list[0].after) return false;          // (what matters less doesn't slip in while the first of them waits for its moment)
+        this.now = this.list.shift(); this.left = this.now.secs; this.up = 0; return true;
     }
 }
