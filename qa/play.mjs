@@ -88,6 +88,6 @@ try {
     }
     // Nothing you press is cut off or too small.
     const small = await G(() => [...document.querySelectorAll('button')].filter(b => b.offsetParent).map(b => [b.textContent, b.getBoundingClientRect()]).filter(([, r]) => r.width < 44 || r.height < 44 || r.left < -1 || r.right > innerWidth + 1).map(([t]) => t)); ok(!small.length, `every button is 44 px or more and on the screen ${small}`);
-} catch (e) { bad.push('stopped: ' + e.message.slice(0, 400)); console.log('FAIL ' + (e.stack || e)); await page.screenshot({ path: `${out}${name}${part}-99-stopped.png` }).catch(() => {}); }
+} catch (e) { bad.push('stopped: ' + e.message.slice(0, 400)); console.log('FAIL ' + (e.stack || e)); console.log('     then: ' + await G(() => { const g = window.__game, h = g.hud, N = h?.notices; return JSON.stringify({ state: g.state, shown: g.shown, fighting: g.world?.fighting, foes: g.world?.foesNow?.map(b => b.kind.id), now: N?.now?.key, waiting: N?.list.map(n => n.key), rest: N?.rest }); }).catch(() => '?')); await page.screenshot({ path: `${out}${name}${part}-99-stopped.png` }).catch(() => {}); }
 const E = await page.evaluate(() => window.__errors).catch(() => []); for (const e of [...new Set([...errors, ...E])].slice(0, 12)) console.log('ERROR ' + e); ok(!errors.length && !E.length, 'nothing went wrong in the browser'); mark('done');
 await browser.close(); server.close(); console.log(bad.length ? `\n${bad.length} FAILED` : '\nall good'); process.exit(bad.length ? 1 : 0);
