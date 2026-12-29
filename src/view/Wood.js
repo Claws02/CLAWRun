@@ -24,17 +24,21 @@ let _leafMat = null;
 function leafMaterial() {
     if (_leafMat) return _leafMat; const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, alphaTest: 0.42, map: leafMap() });
     m.onBeforeCompile = sh => {
-        Object.assign(sh.uniforms, { uWind: wind.time, uGust: wind.force, uSunDir: sky.dir });
+        Object.assign(sh.uniforms, { uWind: wind.time, uGust: wind.force, uSunDir: sky.dir, uHero: wind.hero });
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind, uGust; varying vec3 vRound;').replace('#include <begin_vertex>', `#include <begin_vertex>
 vRound = normalize(mat3(instanceMatrix) * normal); { vec3 w = (instanceMatrix * vec4(position, 1.0)).xyz; float p = w.x * 0.35 + w.z * 0.28, k = 0.4 + 0.05 * position.y; transformed.x += (sin(uWind * 1.3 + p) * 0.06 + sin(uWind * 3.3 + p * 3.0 + w.y * 2.0) * 0.03) * uGust * k; transformed.z += (cos(uWind * 1.1 + p * 1.2) * 0.05 + sin(uWind * 3.9 + w.x * 2.4) * 0.03) * uGust * k; transformed.y += sin(uWind * 2.7 + w.x * 1.7 + w.z) * 0.02 * uGust; }`);
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSunDir; varying vec3 vRound;')
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSunDir, uHero; varying vec3 vRound;')
+            // Leaves between your eyes and you thin out to nothing: you can always be seen, and no branch fills the picture as you run under it.
+            .replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
+{ vec3 p = -vViewPosition, h = (viewMatrix * vec4(uHero + vec3(0.0, 0.7, 0.0), 1.0)).xyz; float t = dot(p, h) / dot(h, h), far = length(p - h * clamp(t, 0.0, 1.0)), wide = mix(1.7, 1.2, clamp(t, 0.0, 1.0));
+  if (t < 0.95 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(wide * 0.7, wide * 1.35, far)) discard; }`)
             // Lit as the round mass it belongs to, whichever side of the card shows; the sun comes through from behind.
             .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize((viewMatrix * vec4(vRound, 0.0)).xyz); vec3 nonPerturbedNormal = normal;')
             .replace('#include <opaque_fragment>', `{ vec3 r = normalize(vRound), vd = normalize((vec4(normalize(vViewPosition), 0.0) * viewMatrix).xyz); float sun = dot(r, normalize(uSunDir)), thru = pow(max(dot(-vd, normalize(uSunDir)), 0.0), 3.0);
 outgoingLight *= 0.78 + 0.36 * smoothstep(-0.5, 0.9, r.y); outgoingLight += diffuseColor.rgb * vec3(1.5, 1.35, 0.7) * thru * 0.7 * smoothstep(-0.6, 0.6, sun + 0.4); }
 #include <opaque_fragment>`);
     };
-    m.customProgramCacheKey = () => 'leafcard'; return _leafMat = m;
+    m.customProgramCacheKey = () => 'leafcard2'; return _leafMat = m;
 }
 // Clusters over a set of lumps [{x,y,z,r,sq}], each card facing out from its lump, tinted light on top and dark within.
 function crownGeo(lumps, per, size, seed) {
