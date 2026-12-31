@@ -1,5 +1,12 @@
 # Log (newest first)
 
+## 2026-12-31 · Player counts switched on (`claude/business-counting`)
+
+- **Asked:** Caleb said yes to the counting server.
+- **Did:** `counts:` in `src/site.js` holds its address, and the privacy page and the page's security policy follows (`qa/biz/stamp.mjs`). What's sent is in `src/biz/count.js`: at most two short messages a visit, no names, ids or cookies. A count that fails never reaches the game.
+- **Verified:** `qa/biz.mjs`, `qa/biz/shared.mjs`; a real test count from this game's own code to the real server (`qa/livecount.js` in CLAWGames).
+- **Left:** nothing. To stop counting: `on.counts: false` in `src/site.js`.
+
 ## 2026-12-31 · Ready for the business side (`claude/business-ready`)
 
 - **Asked:** ready for a traffic spike, easy to share, measurable. No new gameplay.
