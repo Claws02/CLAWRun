@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#17241d">
+<title>Privacy · Snarlwood</title>
+<style>
+html { background: #17241d; } body { margin: 0; color: #f1e3c6; font: 18px/1.55 system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
+.doc { max-width: 680px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 20px) calc(env(safe-area-inset-right) + 20px) calc(env(safe-area-inset-bottom) + 40px) calc(env(safe-area-inset-left) + 20px); }
+h1 { font-size: 34px; line-height: 1.1; margin: 8px 0 4px; } h2 { font-size: 22px; margin: 28px 0 6px; } .when, .small { font-size: 16px; } .lead { font-size: 20px; font-weight: 700; }
+a { color: #f2a93b; font-weight: 700; } .back a { display: inline-block; padding: 10px 0; min-height: 44px; text-decoration: none; } li { margin: 6px 0; }
+</style>
+</head>
+<body>
+<main class="doc">
+<p class="back"><a href="./">‹ Back to Snarlwood</a></p>
+<h1>Privacy</h1>
+<p class="when">Last updated December 31, 2026</p>
+
+<!-- if:!counts -->
+<p class="lead">Snarlwood has no accounts, no ads, no analytics and no tracking. What you do in the game stays on your device.</p>
+<!-- /if:!counts --><!-- if:counts -->
+<!--off
+<p class="lead">Snarlwood has no accounts and never tracks you. What you do in the game stays on your device. We count how many people play, and never who.</p>
+off-->
+<!-- /if:counts -->
+
+<h2>What stays on your device</h2>
+<p>The game saves your world (who you are, your friends, how far you've come, how long you've played) and your settings in your browser's own storage, on your device only. Starting over in the game replaces the world. Clearing your browser's data for this site removes everything.</p>
+<p>You play alone: there are no rooms, no chat and no other players.</p>
+
+<h2>Sharing a result</h2>
+<p>A Share button makes a picture on your device and opens your phone's own share sheet, or copies the text. We don't get a copy. You choose who sees it. The picture shows the game and the score, not your name.</p>
+<!-- if:counts -->
+<!--off
+
+<h2>Counting players</h2>
+<p>So that we know which games people play, the web version sends one or two small messages per visit to our own counting server, which runs on Cloudflare. A message says only: which game it is; that there was a visit; whether a first game was started; how many were finished; whether a room was opened, a friend joined, or something was shared; whether this device also played yesterday (yes or no); and one word for the link that brought you, like "qr" or "search".</p>
+<p>It has no name, no cookie, no account, no device id and no score, and nothing you type. We don't store IP addresses, keep request logs, or work out who anyone is. Cloudflare has to see your IP address to deliver the message, as every website's host does. To answer "played yesterday?", your browser keeps the day and time of your last visit on your device. The apps don't count anything, and the web version doesn't either if your browser asks sites not to track you (Global Privacy Control or Do Not Track).</p>
+off-->
+<!-- /if:counts --><!-- if:move -->
+<!--off
+
+<h2>Moving to our new address</h2>
+<p>If you open the game at its old address, it can carry your saved progress to the new one. It travels inside the link your own browser opens, in a part that browsers never send to a server. You're asked first, the old copy stays, and progress you already have at the new address isn't overwritten.</p>
+off-->
+<!-- /if:move --><!-- if:ads -->
+<!--off
+
+<h2>Ads you choose to watch</h2>
+<p>An ad plays only when you ask for one, to get something to wear. They are never personalized, and nothing is collected to choose them. Right now the only "ad" is our own test card.</p>
+off-->
+<!-- /if:ads -->
+
+<h2>The website</h2>
+<p>The game is hosted on GitHub Pages. GitHub may log visitors' IP addresses for security, as described in GitHub's own privacy statement. The game's code, fonts and pictures all come from the same site.</p>
+
+<h2>Children</h2>
+<p>We assume that children play. So we don't collect personal information from anyone, build profiles, or show personalized ads.</p>
+
+<h2>Changes and questions</h2>
+<p>If this changes, the date at the top changes with it. Questions: email <a href="mailto:clawengineering@gmail.com">clawengineering@gmail.com</a>.</p>
+</main>
+</body>
+</html>

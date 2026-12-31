@@ -19,6 +19,7 @@ import { Input } from './ui/Input.js';
 import { screens } from './ui/Screens.js';
 import { settings, onSetting } from './ui/settings.js';
 import { store } from './ui/store.js';
+import * as Biz from './ui/Biz.js';
 import { sound } from './audio/Sound.js';
 
 const canvas = document.getElementById('game'), Q = new URLSearchParams(location.search);
@@ -37,17 +38,19 @@ function choose() { const L = { tall: [4.3, 0.02, 0], short: [3.5, 0.5, 1.5], wi
 function options(back) { screens.settings({ back, quality: k => R.setQuality(k) }); }
 
 // ---- playing ------------------------------------------------------------------------------------------------------------------------
-function play(save) { said.length = 0; world = new World({ save, seed: (Date.now() & 0xffff) + 1 }); scene = null; stage.dress(season(save.season || 0).mood); stage.enter(world); hud.enter(world); screens.close(); set('play'); owed = 0; keep(); canvas.focus({ preventScroll: true }); }
+function play(save) { said.length = 0; world = new World({ save, seed: (Date.now() & 0xffff) + 1 }); scene = null; stage.dress(season(save.season || 0).mood); stage.enter(world); hud.enter(world); screens.close(); set('play'); owed = 0; keep(); Biz.mark('first'); canvas.focus({ preventScroll: true }); }
 function pause() { if (state === 'play') { set('paused'); keep(); } screens.pause({ busy: world.fighting || world.trial, resume, pack: () => pack(), options: () => options(pause), map: () => pack('map'), how: () => pack('guide'), den: () => { world.home(true); resume(); }, quit: () => { keep(); title(); } }); }
 function resume() { screens.close(); set('play'); last = 0; canvas.focus({ preventScroll: true }); }
 function pack(tab) { if (world.trial) return; if (state === 'play') set('paused'); screens.pack({ world, faces: pics, tab, travel: id => { if (world.travel(id)) { keep(); resume(); } }, done: () => { keep(); resume(); }, keys: !input.touch, changed: (k, id) => { if (k === 'learned') { const m = MOVES[id]; world.learned = 1; hud.banner({ small: 'You\'ve learned', head: m.name, text: m.says, icon: m.icon, col: ELEMENTS[m.el].css, secs: 4 }); return; } if (k === 'pack') world.callPack(); world.you.moves = world.save.you.moves; } }); }
 // ---- somebody has something to say, or the year does: once what just happened has been seen, one after another -----------------------------
 const said = []; let hush = 0;
 function speak(e) {
-    if (e.type === 'season') { set('year'); sound.sting('season'); return screens.year({ s: e.season, who: CREATURES[e.kind].name, go: after }); } if (e.type === 'ending') { set('ending'); sound.sting('season'); return screens.ending({ save: world.save, go: after }); }
+    if (e.type === 'season') { const art = snap(); set('year'); sound.sting('season'); Biz.mark('finish'); return screens.year({ s: e.season, who: CREATURES[e.kind].name, go: after, art }); } if (e.type === 'ending') { const art = snap(); set('ending'); sound.sting('season'); Biz.mark('finish'); return screens.ending({ save: world.save, go: after, art }); }
     const Y = world.you, nan = world.nan, near = e.who === 'nan' && !e.self && Math.hypot(nan.x - Y.x, nan.z - Y.z) < 14, K = e.self ? Y.kind : CREATURES[e.who]; set('talk'); face(near ? nan : null);
     screens.talk({ name: e.self ? 'You' : e.name || K.name, face: pics[K.id], lines: e.lines, done: after, line: i => sound.voice({ kind: K, size: 1, x: Y.x, z: Y.z }, i % 2 ? 'ask' : 'call', 0.24) });
 }
+/** What you were looking at, for a shared picture. Drawn once more and copied at once, before the browser lets the frame go. */
+function snap() { try { stage.draw(0, 0, { foe: null, scene: null }); const k = Math.min(1, 1080 / Math.max(1, canvas.width)), c = document.createElement('canvas'); c.width = Math.round(canvas.width * k); c.height = Math.round(canvas.height * k); c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height); return c; } catch (e) { return null; } }
 /** Turn to somebody and put the two of you in the picture, with friends out of the way; or, with nobody, just you. */
 function face(who, low = 0) {
     const Y = world.you, tall = innerHeight > innerWidth; Y.vx = Y.vz = 0; Y.speed = 0; Y.want.x = Y.want.z = 0;
@@ -110,10 +113,11 @@ canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = tr
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (state === 'play') pause(); else keep(); } last = 0; }); addEventListener('pagehide', () => { if (state === 'play') pause(); else keep(); }); addEventListener('blur', () => { if (state === 'play' && !Q.has('qa')) pause(); });
 
 async function start() {
+    if (await Biz.arrived()) return location.reload();       // settings were read before it came: start once more, with everything in place
     const bar = screens.loading(), breathe = () => new Promise(r => setTimeout(r, 0)); await Promise.race([document.fonts?.ready, new Promise(r => setTimeout(r, 1500))]); bar(0.08); await breathe();
     stage = new Stage(canvas); if (Q.get('picture')) settings.picture = Q.get('picture'); if (settings.picture !== 'auto') R.setQuality(settings.picture); bar(0.3); await breathe();
     await stage.ready(async k => { bar(0.3 + 0.45 * k); await breathe(); }); pics = faces(); bar(0.85); await breathe();
-    hud = new Hud(document.getElementById('hud'), pics, on); input = new Input(canvas, on, (x, y) => hud.petalAt(x, y)); world = null; show('burrl'); bar(0.92); await breathe(); stage.prime(); bar(1); await breathe(); title(); requestAnimationFrame(frame);
+    hud = new Hud(document.getElementById('hud'), pics, on); input = new Input(canvas, on, (x, y) => hud.petalAt(x, y)); world = null; show('burrl'); bar(0.92); await breathe(); stage.prime(); bar(1); await breathe(); title(); requestAnimationFrame(frame); Biz.boot(location.search);
 }
 start().catch(e => { const no = !document.createElement('canvas').getContext('webgl2'); if (no) screens.oops('This browser can\'t draw the valley. It needs WebGL 2: try a newer browser.', () => location.reload()); else fail(e); });
 // For the tests (qa/), and for whoever builds: nothing in the game reads this.

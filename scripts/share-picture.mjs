@@ -1,0 +1,12 @@
+// Makes assets/share/home.jpg, the 1200x630 picture that shows with a link to the game: the real game, on the valley path.
+// Playwright, in GitHub Actions (.github/workflows/business.yml, a push whose message says [pictures]).   node scripts/share-picture.mjs
+import { chromium } from 'playwright'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
+const { card } = createRequire(import.meta.url)('../qa/biz/card.cjs'), at = f => fileURLToPath(new URL(`../${f}`, import.meta.url)), BASE = process.env.QA_BASE || 'http://127.0.0.1:8140/';
+const b = await chromium.launch({ args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio'] }), p = await (await b.newContext({ viewport: { width: 1640, height: 630 } })).newPage(); p.setDefaultTimeout(120000);
+await p.goto(`${BASE}?qa&mute&picture=high`); await p.waitForFunction(() => window.__game?.state === 'title'); await p.addStyleTag({ content: '#screens, #hud { visibility: hidden !important; }' });
+const frames = k => p.evaluate(async k => { const g = window.__game, to = g.shown + k; while (g.shown < to) await new Promise(r => setTimeout(r, 30)); }, k), shots = {}; const shoot = async (name, k = 6) => { await frames(k); shots[name] = await p.screenshot({ type: 'jpeg', quality: 92 }); };
+await shoot('path', 10);
+await p.evaluate(() => { const g = window.__game, s = g.newSave('burrl'); s.you.level = 6; s.pack = [{ uid: 1, kind: 'skirl', level: 5, xp: 0, moves: ['galedart', 'whirl', 'pounce', 'screech'], wins: 3 }, { uid: 2, kind: 'dewsnout', level: 5, xp: 0, moves: [], wins: 1 }]; s.with = [1, 2]; localStorage.setItem('snarlwood.save', JSON.stringify(s)); g.title(); }); await shoot('friends', 10);
+if (process.env.QA_LOG_PICS === '1') for (const [k, s] of Object.entries(shots)) console.log(`PIC share-${k} ${s.toString('base64')}`);
+const n = await card(b, { file: at('assets/share/home.jpg'), picture: shots[process.env.SHOT || 'friends'], title: ['Snarlwood'], line: 'You are the creature. Roam, fight, win friends, wake the old ones.', font: at('assets/fonts/grenze-latin-800-normal.woff2'), text: at('assets/fonts/alegreya-sans-latin-700-normal.woff2'), ink: '#f1e3c6', accent: '#f2a93b', dark: '#17241d', size: 140, focus: '0% 50%' });
+console.log(`ok   assets/share/home.jpg ${Math.round(n / 1024)} KB`); await b.close();
