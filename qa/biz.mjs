@@ -1,9 +1,9 @@
-// The business side of the game, on the real page and the real code, in jsdom with a graphics card that draws nothing (qa/fakegl.mjs):
+// The business side of the game, on the real page and the real code, in jsdom with a graphics card that draws nothing:
 // Share on the turning year, the ending and your pack, private counts, a world moving house, every switch in its off position, the pages.
 // node qa/biz.mjs      Needs jsdom (not a repo dependency): npm i --no-save jsdom
-import fs from 'node:fs'; import { fileURLToPath } from 'node:url'; import { caseIn, one, run, tally } from './biz/page.mjs'; import { fakeGL } from './fakegl.mjs';
+import fs from 'node:fs'; import { fileURLToPath } from 'node:url'; import { caseIn, one, run, tally } from './biz/page.mjs';
 const ROOT = fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, ''), me = import.meta.url;
-await caseIn(me, { wait: 0, extra: w => { const flat = w.HTMLCanvasElement.prototype.getContext, C = fakeGL(); w.HTMLCanvasElement.prototype.getContext = function (k) { return /webgl/.test(k) ? C.gl : flat.call(this, k); }; } });
+await caseIn(me, { wait: 0 });
 if (process.argv.includes('--try')) { console.log(await one(me, JSON.parse(process.argv[process.argv.indexOf('--try') + 1]))); process.exit(0); }
 const { ok, done } = tally('biz'), up = "for (let i = 0; i < 300 && w.__game?.state !== 'title'; i++) await sleep(50); const g = w.__game; await sleep(80);", press = "await sleep(120); const B = [...w.document.querySelectorAll('.share-btn')], b = B.at(-1); if (!b) return { n: 0 }; b.click(); await sleep(1700); return { n: B.length, said: said.at(-1), toast: w.document.querySelector('.biz-said')?.textContent };", end = "g.play(g.newSave('skirl')); g.world.save.pack = [{ uid: 1, kind: 'burrl', level: 4, xp: 0, moves: [], wins: 0 }]; g.world.save.you.level = 12;";
 const r = await run(me, [
