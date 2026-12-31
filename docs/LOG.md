@@ -1,5 +1,13 @@
 # Log (newest first)
 
+## 2026-12-31 · Ready for the business side (`claude/business-ready`)
+
+- **Asked:** ready for a traffic spike, easy to share, measurable. No new gameplay.
+- **Did:** `src/site.js` (the address and the switches), `src/ui/Biz.js`. Share on the year, the ending and the pack: a picture made on the device from what you were looking at. Link preview from the real game (`scripts/share-picture.mjs`). `privacy.html`, linked under Settings, and `terms.html` (DRAFT, not linked). The page's security policy still lets it call nobody but itself; `qa/biz/stamp.mjs` opens it for the counting server only when there is one.
+- **Verified:** `qa/biz.mjs` (new: the real game in Node with a graphics card that draws nothing), unit, frames, balance, journey as before; first download 420.8 KB before, 424.8 KB after.
+- **Not verified:** a real phone, a real link preview in Messages.
+- **Left:** a name check on Snarlwood before publicity (`docs/DESIGN.md`).
+
 ## 2026-12-29: smoother on a phone
 **Asked** (after playing on an iPhone): the notes take up far too much of the screen and shouldn't come up in a fight; the joystick must not move while you walk, it should be wherever you press and stay there; it glitches sometimes when walking or when a fight starts, so make it run its best on an iPhone.
 **Measured, before changing anything:** the real game code on a graphics card that only counts (`qa/fakegl.mjs`, iPhone 15 size), and models of a phone's clock. No real phone was used.

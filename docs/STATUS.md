@@ -1,5 +1,7 @@
 # Status
 
+**2026-12-31.** Ready for the business side, on `claude/business-ready`: one address setting (`src/site.js`), a link preview, Share on the turning year, the ending and your pack, private player counts, a world that can move house, a privacy page and draft terms. Payments, ads and the save hand-off ship off; counting is on but has no server to talk to, so nothing is counted. No Host Pass: there are no rooms here. The shared code (`src/biz`, `qa/biz`) is CLAWGames' word for word, so change it there. Going live and traffic: `docs/GO_LIVE.md` and `SPIKE_RUNBOOK.md` in CLAWGames.
+
 **2026-12-29.** Round three, "smoother on a phone", on `claude/smoother-on-a-phone` (PR 3). Rounds one and two are merged.
 
 ## What's in it

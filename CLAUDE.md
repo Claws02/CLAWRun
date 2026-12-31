@@ -32,6 +32,7 @@ node qa/unit.mjs                 # the rules
 node qa/frames.mjs               # nothing is made, compiled or sent in bulk while you play
 node qa/balance.mjs 10           # the fights are fair, the old ones too
 node qa/journey.mjs burrl 5      # a test player plays the whole quest; a line for each step (unit runs two of these)
+node qa/biz.mjs                  # sharing, switches, pages (needs jsdom: npm i --no-save jsdom)
 node qa/play.mjs phone           # the real game (needs Playwright; CI runs phone, wide, tablet, computer, each in parts a b c, and phone a in WebKit)
 ```
 Look at the pictures CI keeps (`shots-*`) before calling a visual change done. Try the game: `node qa/serve.mjs`, then http://localhost:8150.
@@ -47,7 +48,8 @@ Look at the pictures CI keeps (`shots-*`) before calling a visual change done. T
 - An old save always goes on: `mendSave` in `sim/world.js` takes any shape of the past, and `qa/unit.mjs` has one of each.
 - Never reward fast tapping. Timing, reading a warning, and combining moves are what win.
 - Player text in plain words, sentence case. Colour never says something alone.
-- No secrets, no tracking, no network. Storage only through `ui/store.js` and `ui/settings.js`.
+- No secrets, no tracking. The game calls nobody: the only thing that may is the private player count (`src/biz/count.js`, off until it has a server). Storage only through `ui/store.js`, `ui/settings.js` and `src/biz`.
+- `src/biz/` and `qa/biz/` are the same files in every CLAW game: change them in CLAWGames and copy. The address and the switches are in `src/site.js`; after changing it, `node qa/biz/stamp.mjs`.
 
 ## Every session
 Work on one branch with one open pull request; Caleb merges. Before finishing: add an entry to the top of `docs/LOG.md`, refresh `docs/STATUS.md` (a hook checks).
