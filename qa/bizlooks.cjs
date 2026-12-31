@@ -5,4 +5,4 @@ looks({
     title: { open: '?qa&mute', see: '.title' }, ending: { open: '?qa&mute', run: `${later} g.pause(); const S = (${imp('ui/Screens.js')}).screens; S.ending({ save: g.world.save, go() {} }); ${wait}`, see: '.share-btn' },
     year: { open: '?qa&mute', run: `${later} g.pause(); const S = (${imp('ui/Screens.js')}).screens; S.year({ s: { name: 'Summer' }, who: 'Old Snarl', go() {} }); ${wait}`, see: '.share-btn' }, pack: { open: '?qa&mute', run: `${later} g.pack(); ${wait}`, see: '.share-btn' },
     settings: { open: '?qa&mute', run: "[...document.querySelectorAll('button')].find(b => b.textContent === 'Settings').click(); document.querySelector('.links').scrollIntoView({ block: 'center' });", see: '.links a' }, privacy: { open: 'privacy.html', see: 'h1' }, terms: { open: 'terms.html', see: '.draft' },
-}, "window.__game?.state === 'title'", { args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] });
+}, "window.__game?.state === 'title'", { args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'], atOnce: 2 });
