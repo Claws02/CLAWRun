@@ -21,7 +21,7 @@ export const SITE = {
     on: { links: true, share: true, counts: true, move: false, pass: false, ads: false },
 
     // The counting server (cloudflare/count-worker in CLAWGames). Empty: nothing is counted, sent or kept.
-    counts: '',
+    counts: 'https://claw-count.calebtlawson.workers.dev',
 
     // No rooms here, so nothing to sell a Host Pass for: the switch is only here because every game has the same ones.
     pass: { url: '', key: null, price: '', paddle: { env: 'sandbox', token: '', price: '' } },
